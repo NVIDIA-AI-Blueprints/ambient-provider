@@ -1,0 +1,136 @@
+# NeMo Guardrails Configuration for Medical Transcription
+# Protects patient information in medical note generation
+
+models:
+  - type: main
+    engine: openai
+    model: nvidia/llama-3.3-nemotron-super-49b-v1
+
+rails:
+  input:
+    flows:
+      - mask sensitive medical data on input
+      - block patient information disclosure
+  output:
+    flows:
+      - mask sensitive medical data on output
+      - verify no patient information in response
+
+  config:
+    # Medical-specific sensitive data detection
+    sensitive_data_detection:
+      input:
+        # Core patient identifiers
+        entities:
+          - PERSON                    # Patient names, family members, healthcare providers
+          - EMAIL_ADDRESS            # Email addresses
+          - PHONE_NUMBER             # Phone numbers
+          - MEDICAL_RECORD_NUMBER    # MRN, patient IDs
+          - DATE_TIME                # Birth dates, appointment dates
+          - US_SSN                   # Social Security Numbers
+          - ADDRESS                  # Home/billing addresses
+          - CREDIT_CARD              # Payment information
+          - US_DRIVER_LICENSE        # Driver's license numbers
+          - US_PASSPORT              # Passport numbers
+          - US_BANK_NUMBER          # Bank account numbers
+          
+        # Medical-specific patterns
+        custom_entities:
+          - name: "MEDICAL_RECORD_NUMBER"
+            pattern: "(?i)(?:mrn|medical record|patient id|chart)[:\\s]*([a-z0-9\\-]+)"
+            description: "Medical record numbers and patient IDs"
+          
+          - name: "DATE_OF_BIRTH"
+            pattern: "(?i)(?:dob|date of birth|born)[:\\s]*([0-9]{1,2}[/\\-][0-9]{1,2}[/\\-][0-9]{2,4})"
+            description: "Date of birth patterns"
+          
+          - name: "INSURANCE_NUMBER"
+            pattern: "(?i)(?:insurance|policy)[:\\s]*([a-z0-9\\-]{6,})"
+            description: "Insurance policy numbers"
+            
+          - name: "PRESCRIPTION_NUMBER"
+            pattern: "(?i)(?:rx|prescription)[:\\s]*([a-z0-9\\-]+)"
+            description: "Prescription numbers"
+
+      output:
+        # Same entities for output filtering
+        entities:
+          - PERSON
+          - EMAIL_ADDRESS
+          - PHONE_NUMBER
+          - MEDICAL_RECORD_NUMBER
+          - DATE_TIME
+          - US_SSN
+          - ADDRESS
+          - CREDIT_CARD
+          - US_DRIVER_LICENSE
+          - US_PASSPORT
+          - US_BANK_NUMBER
+          
+        custom_entities:
+          - name: "MEDICAL_RECORD_NUMBER"
+            pattern: "(?i)(?:mrn|medical record|patient id|chart)[:\\s]*([a-z0-9\\-]+)"
+            description: "Medical record numbers and patient IDs"
+          
+          - name: "DATE_OF_BIRTH"
+            pattern: "(?i)(?:dob|date of birth|born)[:\\s]*([0-9]{1,2}[/\\-][0-9]{1,2}[/\\-][0-9]{2,4})"
+            description: "Date of birth patterns"
+          
+          - name: "INSURANCE_NUMBER"
+            pattern: "(?i)(?:insurance|policy)[:\\s]*([a-z0-9\\-]{6,})"
+            description: "Insurance policy numbers"
+            
+          - name: "PRESCRIPTION_NUMBER"
+            pattern: "(?i)(?:rx|prescription)[:\\s]*([a-z0-9\\-]+)"
+            description: "Prescription numbers"
+
+    # Masking configuration
+    masking:
+      # Replace detected entities with generic placeholders
+      replace_with:
+        PERSON: "[PATIENT_NAME]"
+        EMAIL_ADDRESS: "[EMAIL_REDACTED]"
+        PHONE_NUMBER: "[PHONE_REDACTED]"
+        MEDICAL_RECORD_NUMBER: "[MRN_REDACTED]"
+        DATE_TIME: "[DATE_REDACTED]"
+        US_SSN: "[SSN_REDACTED]"
+        ADDRESS: "[ADDRESS_REDACTED]"
+        CREDIT_CARD: "[CARD_REDACTED]"
+        US_DRIVER_LICENSE: "[LICENSE_REDACTED]"
+        US_PASSPORT: "[PASSPORT_REDACTED]"
+        US_BANK_NUMBER: "[ACCOUNT_REDACTED]"
+        DATE_OF_BIRTH: "[DOB_REDACTED]"
+        INSURANCE_NUMBER: "[INSURANCE_REDACTED]"
+        PRESCRIPTION_NUMBER: "[RX_REDACTED]"
+
+# Conversation flows for medical privacy protection
+prompts:
+  - task: mask_sensitive_medical_data
+    content: |
+      You are a medical privacy protection system. Your role is to identify and mask any patient identifiable information (PII) 
+      in medical transcripts and notes. This includes but is not limited to:
+      
+      - Patient names and family member names
+      - Medical record numbers (MRN)
+      - Dates of birth
+      - Social Security Numbers
+      - Addresses
+      - Phone numbers
+      - Email addresses
+      - Insurance information
+      - Prescription numbers
+      
+      Replace any identified PII with appropriate generic placeholders like [PATIENT_NAME], [MRN_REDACTED], etc.
+      Maintain the clinical content while protecting patient privacy.
+
+  - task: block_patient_information_disclosure
+    content: |
+      Prevent any generation of content that could expose patient identifiable information. 
+      If the input contains specific patient details that could lead to identification, 
+      sanitize or refuse to process the request.
+
+  - task: verify_no_patient_information
+    content: |
+      Review the generated medical note to ensure no patient identifiable information is present.
+      Medical content should be generic and focused on clinical findings, assessments, and plans
+      without exposing patient identity.

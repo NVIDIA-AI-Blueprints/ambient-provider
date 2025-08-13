@@ -1,0 +1,454 @@
+"""Large Language Model service for note generation."""
+from datetime import datetime
+from typing import AsyncGenerator, Dict, Any
+from openai import AsyncOpenAI
+import logging
+
+from ambient_scribe.models import (
+    Transcript, NoteRequest, NoteResponse, TraceEvent
+)
+from ambient_scribe.services.templates import (
+    render_template,
+    get_template_info,
+)
+from ambient_scribe.services.guardrails import (
+    apply_input_guardrails,
+    apply_output_guardrails,
+    validate_privacy_compliance
+)
+from ambient_scribe.deps import Settings, get_templates_dir
+from ambient_scribe.utils.timecodes import format_timecode
+
+logger = logging.getLogger(__name__)
+
+async def generate_note_service(
+    transcript: Transcript,
+    request: NoteRequest,
+    settings: Settings,
+    stream: bool = True  # Always stream
+):
+    """Build a medical note from a transcript using LLM reasoning with enhanced speaker tracking."""
+
+    start_time = datetime.now()
+    trace_events = []
+
+    try:
+        # Validate settings
+        if not settings.nvidia_api_key:
+            raise ValueError("NVIDIA API key not configured")
+        if not settings.openai_base_url:
+            raise ValueError("OpenAI base URL not configured")
+        if not settings.llm_model:
+            raise ValueError("LLM model not configured")
+
+        # Initialize OpenAI client
+        client = AsyncOpenAI(
+            api_key=settings.nvidia_api_key,
+            base_url=settings.openai_base_url
+        )
+
+        # Prepare transcript text with speaker roles
+        transcript_text = format_transcript_with_speakers(transcript)
+        
+        # Apply input guardrails to protect patient information
+        if settings.enable_guardrails:
+            try:
+                filtered_transcript = await apply_input_guardrails(transcript_text, settings)
+                if filtered_transcript != transcript_text:
+                    trace_events.append(TraceEvent(
+                        event_type="guardrails_applied",
+                        message="Input guardrails applied: sensitive information masked",
+                        metadata={"original_length": len(transcript_text), "filtered_length": len(filtered_transcript)}
+                    ))
+                    transcript_text = filtered_transcript
+                else:
+                    trace_events.append(TraceEvent(
+                        event_type="guardrails_passed",
+                        message="Input guardrails applied: no sensitive information detected",
+                        metadata={"text_length": len(transcript_text)}
+                    ))
+            except Exception as e:
+                logger.warning(f"Input guardrails failed: {str(e)}")
+                trace_events.append(TraceEvent(
+                    event_type="guardrails_error",
+                    message=f"Input guardrails failed: {str(e)}",
+                    metadata={"error": str(e)}
+                ))
+        
+        # Add trace event for transcript processing
+        trace_events.append(TraceEvent(
+            event_type="transcript_processed",
+            message="Processed transcript with speaker identification",
+            metadata={"num_segments": len(transcript.segments)}
+        ))
+
+        # Always use streaming for note generation
+        async for event in stream_note_service(
+            client, transcript_text, request, settings, trace_events
+        ):
+            yield event
+
+    except Exception as e:
+        trace_events.append(TraceEvent(
+            event_type="error",
+            message=f"Note generation failed: {str(e)}"
+        ))
+        raise
+
+async def stream_note_service(
+    client: AsyncOpenAI,
+    transcript_text: str,
+    request: NoteRequest,
+    settings: Settings,
+    trace_events: list
+) -> AsyncGenerator[Dict[str, Any], None]:
+    """Stream note generation with real-time traces."""
+    
+    # Send initial trace
+    yield {
+        "type": "trace",
+        "event": "started",
+        "message": "Starting note generation...",
+        "timestamp": datetime.now().isoformat()
+    }
+    
+    try:
+        # Generate content with streaming
+        note_content = {}
+
+        # Determine sections from selected template
+        sections: list[str] = []
+        try:
+            templates_dir = get_templates_dir()
+            info = get_template_info(request.template_name, templates_dir)
+            if info and info.sections:
+                sections = [s for s in info.sections if isinstance(s, str) and s.strip()]
+        except Exception:
+            sections = []
+
+        # Fallback to SOAP defaults if we couldn't derive sections
+        if not sections:
+            sections = ["subjective", "objective", "assessment", "plan"]
+        
+        for section in sections:
+            yield {
+                "type": "trace", 
+                "event": "processing_section",
+                "message": f"Processing {section.replace('_', ' ').title()} section...",
+                "timestamp": datetime.now().isoformat()
+            }
+            
+            # Stream the section generation with real-time traces
+            section_content = ""
+            async for trace_event in generate_section_service(
+                client, transcript_text, section, settings
+            ):
+                # Yield the streaming trace event
+                yield {
+                    "type": "trace",
+                    "event": trace_event["event"],
+                    "message": trace_event["message"],
+                    "timestamp": trace_event["timestamp"],
+                    "metadata": trace_event.get("metadata", {})
+                }
+                
+                # Capture the final section content
+                if trace_event["event"] == "llm_reasoning_complete":
+                    section_content = trace_event["metadata"].get("section_content", "")
+                    
+            note_content[section] = section_content
+            
+            yield {
+                "type": "section_complete",
+                "section": section,
+                "content": section_content,
+                "timestamp": datetime.now().isoformat()
+            }
+        
+        # Render final note
+        yield {
+            "type": "trace",
+            "event": "rendering",
+            "message": "Rendering final note...",
+            "timestamp": datetime.now().isoformat()
+        }
+        
+        rendered_note = render_template(
+            request.template_name,
+            **note_content,
+            custom_sections=request.custom_sections
+        )
+        
+        # Apply output guardrails to final note
+        if settings.enable_guardrails:
+            yield {
+                "type": "trace",
+                "event": "guardrails_output",
+                "message": "Applying output guardrails...",
+                "timestamp": datetime.now().isoformat()
+            }
+            
+            try:
+                filtered_note = await apply_output_guardrails(rendered_note, settings)
+                
+                # Validate privacy compliance
+                validation_result = await validate_privacy_compliance(filtered_note, settings)
+                
+                yield {
+                    "type": "trace",
+                    "event": "privacy_validation",
+                    "message": validation_result["message"],
+                    "timestamp": datetime.now().isoformat(),
+                    "metadata": validation_result
+                }
+                
+                if filtered_note != rendered_note:
+                    yield {
+                        "type": "trace",
+                        "event": "output_guardrails_applied",
+                        "message": "Output guardrails applied: sensitive information masked",
+                        "timestamp": datetime.now().isoformat(),
+                        "metadata": {
+                            "original_length": len(rendered_note),
+                            "filtered_length": len(filtered_note),
+                            "is_compliant": validation_result["is_compliant"]
+                        }
+                    }
+                
+                rendered_note = filtered_note
+                
+            except Exception as e:
+                logger.warning(f"Output guardrails failed: {str(e)}")
+                yield {
+                    "type": "trace",
+                    "event": "guardrails_error",
+                    "message": f"Output guardrails failed: {str(e)}",
+                    "timestamp": datetime.now().isoformat(),
+                    "metadata": {"error": str(e)}
+                }
+        
+        yield {
+            "type": "complete",
+            "note_markdown": rendered_note,
+            "timestamp": datetime.now().isoformat()
+        }
+        
+    except Exception as e:
+        yield {
+            "type": "error",
+            "message": str(e),
+            "timestamp": datetime.now().isoformat()
+        }
+
+async def generate_section_service(
+    client: AsyncOpenAI,
+    transcript_text: str,
+    section: str,
+    settings: Settings
+) -> AsyncGenerator[Dict[str, Any], None]:
+    """Generate content for a specific note section with streaming traces."""
+    
+    section_prompts = {
+        "subjective": "Extract the subjective information (patient's complaints, symptoms, history) from this transcript:",
+        "objective": "Extract the objective information (physical exam findings, vital signs, observations) from this transcript:",
+        "assessment": "Provide a clinical assessment and diagnosis based on this transcript:",
+        "plan": "Create a treatment plan and follow-up recommendations based on this transcript:"
+    }
+    
+    base_prompt = section_prompts.get(section, f'Extract {section} information from this transcript:')
+    system_message = "You are a medical professional creating clinical notes. Be concise and accurate."
+    
+    # Enhanced prompt that encourages reasoning
+    enhanced_prompt = f"""{base_prompt}
+
+Please provide your reasoning process step by step, then give the final section content.
+
+Format your response as:
+REASONING:
+[Your step-by-step analysis of the transcript for this section]
+
+SECTION CONTENT:
+[The final content for the {section} section]
+
+Transcript:
+{transcript_text}"""
+    
+    # Log the prompt being sent
+    yield {
+        "event": "llm_prompt_sent",
+        "message": f"Sending prompt to LLM for {section} section",
+        "timestamp": datetime.now().isoformat(),
+        "metadata": {
+            "section": section,
+            "system_prompt": system_message,
+            "user_prompt": enhanced_prompt[:500] + "..." if len(enhanced_prompt) > 500 else enhanced_prompt,
+            "model": settings.llm_model,
+            "max_tokens": 1024,
+            "temperature": 0.1
+        }
+    }
+    
+    try:
+        # Enable streaming for real-time response
+        stream = await client.chat.completions.create(
+            model=settings.llm_model,
+            messages=[
+                {"role": "system", "content": system_message},
+                {"role": "user", "content": enhanced_prompt}
+            ],
+            max_tokens=1024,
+            temperature=0.1,
+            stream=True
+        )
+        
+        full_response = ""
+        reasoning_buffer = ""
+        content_buffer = ""
+        in_reasoning = False
+        in_content = False
+        
+        # Stream the LLM response chunk by chunk
+        async for chunk in stream:
+            if chunk.choices[0].delta.content:
+                chunk_content = chunk.choices[0].delta.content
+                full_response += chunk_content
+                
+                # Check for section markers
+                if "REASONING:" in full_response and not in_reasoning:
+                    in_reasoning = True
+                    yield {
+                        "event": "llm_reasoning_start",
+                        "message": f"LLM started reasoning for {section} section",
+                        "timestamp": datetime.now().isoformat(),
+                        "metadata": {
+                            "section": section,
+                            "partial_reasoning": ""
+                        }
+                    }
+                
+                if "SECTION CONTENT:" in full_response and not in_content:
+                    in_content = True
+                    in_reasoning = False
+                    yield {
+                        "event": "llm_content_start",
+                        "message": f"LLM started generating content for {section} section",
+                        "timestamp": datetime.now().isoformat(),
+                        "metadata": {
+                            "section": section,
+                            "reasoning": reasoning_buffer,
+                            "partial_content": ""
+                        }
+                    }
+                
+                # Accumulate reasoning or content
+                if in_reasoning and "SECTION CONTENT:" not in full_response:
+                    reasoning_buffer += chunk_content
+                    # Stream reasoning updates every few characters
+                    if len(reasoning_buffer) % 50 == 0:  # Update every 50 chars
+                        yield {
+                            "event": "llm_reasoning_stream",
+                            "message": f"Streaming reasoning for {section} section",
+                            "timestamp": datetime.now().isoformat(),
+                            "metadata": {
+                                "section": section,
+                                "partial_reasoning": reasoning_buffer.replace("REASONING:", "").strip()
+                            }
+                        }
+                        
+                elif in_content:
+                    content_buffer += chunk_content
+                    # Stream content updates every few characters
+                    if len(content_buffer) % 30 == 0:  # Update every 30 chars
+                        yield {
+                            "event": "llm_content_stream",
+                            "message": f"Streaming content for {section} section",
+                            "timestamp": datetime.now().isoformat(),
+                            "metadata": {
+                                "section": section,
+                                "partial_content": content_buffer.replace("SECTION CONTENT:", "").strip()
+                            }
+                        }
+        
+        # Parse the final reasoning and content
+        reasoning = ""
+        section_content = ""
+        
+        if "REASONING:" in full_response and "SECTION CONTENT:" in full_response:
+            parts = full_response.split("SECTION CONTENT:")
+            reasoning_part = parts[0].replace("REASONING:", "").strip()
+            section_content = parts[1].strip()
+            reasoning = reasoning_part
+        else:
+            # Fallback if the format isn't followed
+            section_content = full_response
+            reasoning = "LLM did not provide explicit reasoning"
+        
+        # Apply output guardrails to section content
+        if settings.enable_guardrails and section_content:
+            try:
+                filtered_content = await apply_output_guardrails(section_content, settings)
+                if filtered_content != section_content:
+                    logger.info(f"Section {section} content filtered for privacy")
+                section_content = filtered_content
+            except Exception as e:
+                logger.warning(f"Section content filtering failed for {section}: {str(e)}")
+        
+        # Final completion event
+        yield {
+            "event": "llm_reasoning_complete",
+            "message": f"LLM completed reasoning for {section} section",
+            "timestamp": datetime.now().isoformat(),
+            "metadata": {
+                "section": section,
+                "reasoning": reasoning,
+                "section_content": section_content,
+                "usage": {
+                    "prompt_tokens": 0,  # Streaming doesn't provide usage info immediately
+                    "completion_tokens": 0,
+                    "total_tokens": 0
+                }
+            }
+        }
+        
+    except Exception as e:
+        yield {
+            "event": "llm_error",
+            "message": f"LLM call failed for {section} section: {str(e)}",
+            "timestamp": datetime.now().isoformat(),
+            "metadata": {
+                "section": section,
+                "error": str(e),
+                "error_type": type(e).__name__
+            }
+        }
+
+def format_transcript_with_speakers(transcript: Transcript) -> str:
+    """Format transcript for LLM processing with enhanced speaker visualization."""
+    
+    formatted_text = []
+    speaker_roles = {}  # Track potential roles based on content
+    
+    # First pass - try to identify speaker roles
+    for segment in transcript.segments:
+        text_lower = segment.text.lower()
+        if segment.speaker_tag:
+            if any(term in text_lower for term in ["my symptoms", "i feel", "i have been", "i am experiencing"]):
+                speaker_roles[segment.speaker_tag] = "Patient"
+            elif any(term in text_lower for term in ["recommend", "prescribe", "diagnosis", "examination", "assessment"]):
+                speaker_roles[segment.speaker_tag] = "Provider"
+    
+    # Format transcript with roles
+    for segment in transcript.segments:
+        if segment.speaker_tag in speaker_roles:
+            speaker = f"{speaker_roles[segment.speaker_tag]} (Speaker {segment.speaker_tag})"
+        else:
+            speaker = f"Speaker {segment.speaker_tag}" if segment.speaker_tag else "Speaker"
+        
+        # Format timestamp as MM:SS with clear formatting
+        timestamp = f"**[{format_timecode(segment.start)}]**"
+        
+        formatted_text.append(f"{timestamp} {speaker}: {segment.text}")
+    
+    return '\n\n'.join(formatted_text)  # Add extra newline for better readability
+
+

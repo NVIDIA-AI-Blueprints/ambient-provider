@@ -1,0 +1,29 @@
+# Custom Medical Note
+
+**Visit Date:** {{ date or "Not specified" }}
+**Patient:** {{ patient_name or "Not specified" }}
+**Provider:** {{ provider_name or "Not specified" }}
+**Visit Type:** {{ visit_type or "Standard Visit" }}
+
+## Chief Complaint
+{{ chief_complaint or "Not documented" }}
+
+## History
+{{ subjective or "No history obtained" }}
+
+## Examination
+{{ objective or "No examination performed" }}
+
+## Clinical Impression
+{{ assessment or "No impression documented" }}
+
+## Treatment Plan
+{{ plan or "No plan discussed" }}
+
+{% if custom_sections %}
+{% for section in custom_sections %}
+## {{ section|title }}
+{{ get(section.lower()) or "No information provided" }}
+
+{% endfor %}
+{% endif %}
