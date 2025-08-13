@@ -1,0 +1,77 @@
+version: "3.9"
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - ../apps/api/.env
+    environment:
+      - DEBUG=true
+      - NVIDIA_API_KEY=${NVIDIA_API_KEY}
+      - RIVA_URI=${RIVA_URI:-10.176.221.180:50051}
+      - STORAGE_BACKEND=local
+      - UPLOAD_DIR=/app/uploads
+      - TEMPLATES_DIR=/app/templates
+    volumes:
+      - ../apps/api:/app:delegated
+      - api_uploads:/app/uploads
+      - api_logs:/app/logs
+    command: ["uvicorn", "ambient_scribe.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    networks:
+      - ambient-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/api/health/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  ui:
+    build:
+      context: ..
+      dockerfile: infra/docker/ui.Dockerfile
+    ports:
+      - "5173:80"
+    environment:
+      - VITE_API_BASE=http://localhost:8000/api
+    depends_on:
+      - api
+    networks:
+      - ambient-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Optional: Redis for session storage/caching
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    networks:
+      - ambient-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+networks:
+  ambient-network:
+    driver: bridge
+
+volumes:
+  api_uploads:
+    driver: local
+  api_logs:
+    driver: local
+  redis_data:
+    driver: local
