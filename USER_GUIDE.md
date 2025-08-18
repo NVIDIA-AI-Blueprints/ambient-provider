@@ -28,7 +28,7 @@ The platform consists of three main components working together:
 Understanding the codebase organization:
 
 ```
-AmbientProvider/
+ambientprovider/
 ├── ambient-scribe/                    # Main application
 │   ├── apps/
 │   │   ├── api/                      # Python FastAPI backend
@@ -123,7 +123,7 @@ NVIDIA Riva is required for speech recognition. Here's a quick setup:
 1. **Clone the repository**:
    ```bash
    git clone <repository-url>
-   cd AmbientProvider/ambient-scribe
+   cd ambientprovider/ambient-scribe
    ```
 
 2. **Bootstrap the environment**:
