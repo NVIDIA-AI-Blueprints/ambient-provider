@@ -60,11 +60,7 @@ async def stream_note_endpoint(request: NoteRequest):
                 request=request,
                 settings=settings,
                 stream=True
-            ):
-                # Section complete event - no additional processing needed
-                if event.get('type') == 'section_complete':
-                    pass  # Event already contains the section content
-                
+            ):                
                 # Capture the final note content when complete
                 if event.get('type') == 'complete':
                     final_note_markdown = event.get('note_markdown')
