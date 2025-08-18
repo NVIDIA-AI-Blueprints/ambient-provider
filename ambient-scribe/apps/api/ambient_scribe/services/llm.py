@@ -2,6 +2,7 @@
 from datetime import datetime
 from typing import AsyncGenerator, Dict, Any
 from openai import AsyncOpenAI
+from nemoguardrails import LLMRails, RailsConfig
 import logging
 
 from ambient_scribe.models import (
@@ -248,11 +249,20 @@ async def generate_section_service(
 ) -> AsyncGenerator[Dict[str, Any], None]:
     """Generate content for a specific note section with streaming traces."""
     
+    # Initialize NeMo Guardrails if enabled
+    rails = None
+    if settings.enable_guardrails and settings.guardrails_config_path:
+        try:
+            config = RailsConfig.from_path(settings.guardrails_config_path)
+            rails = LLMRails(config)
+        except Exception as e:
+            logger.warning(f"Failed to initialize NeMo Guardrails: {str(e)}")
+    
     section_prompts = {
-        "subjective": "Extract the subjective information (patient's complaints, symptoms, history) from this transcript:",
-        "objective": "Extract the objective information (physical exam findings, vital signs, observations) from this transcript:",
-        "assessment": "Provide a clinical assessment and diagnosis based on this transcript:",
-        "plan": "Create a treatment plan and follow-up recommendations based on this transcript:"
+        "subjective": "Identify only the key subjective information (chief complaint, relevant symptoms, pertinent history). Exclude filler or repetition. Be concise. Do not include any other information.",
+        "objective": "Extract objective findings (vitals, physical exam, observed data). Include only clear, factual observations. Avoid interpretation or speculation.",
+        "assessment": "Summarize the clinical impression in 1–2 concise sentences. Highlight the main problem(s) and likely diagnosis. Avoid long differential lists unless essential.",
+        "plan": "Outline a brief treatment and follow-up plan. Use clear, actionable bullet points if possible. Keep to essentials, no verbose explanation."
     }
     
     base_prompt = section_prompts.get(section, f'Extract {section} information from this transcript:')
@@ -289,17 +299,23 @@ Transcript:
     }
     
     try:
-        # Enable streaming for real-time response
-        stream = await client.chat.completions.create(
-            model=settings.llm_model,
-            messages=[
-                {"role": "system", "content": system_message},
-                {"role": "user", "content": enhanced_prompt}
-            ],
-            max_tokens=1024,
-            temperature=0.1,
-            stream=True
-        )
+        # Use NeMo Guardrails if enabled and initialized
+        if rails is not None:
+            print("Using NeMo Guardrails")
+            messages = [{"role": "user", "content": enhanced_prompt}]
+            stream = rails.stream_async(messages=messages)
+        else:
+            # Default OpenAI streaming
+            stream = await client.chat.completions.create(
+                model=settings.llm_model,
+                messages=[
+                    {"role": "system", "content": system_message},
+                    {"role": "user", "content": enhanced_prompt}
+                ],
+                max_tokens=1024,
+                temperature=0.1,
+                stream=True
+            )
         
         full_response = ""
         reasoning_buffer = ""
@@ -309,51 +325,56 @@ Transcript:
         
         # Stream the LLM response chunk by chunk
         async for chunk in stream:
-            if chunk.choices[0].delta.content:
-                chunk_content = chunk.choices[0].delta.content
+            # Handle different chunk formats for OpenAI vs NeMo Guardrails
+            if rails is not None:
+                print(f"NeMo Guardrails chunk: {chunk}")
+                chunk_content = chunk  # NeMo Guardrails returns text directly
+                full_response += chunk_content
+            else:
+                chunk_content = chunk.choices[0].delta.content if chunk.choices[0].delta.content else ""
                 full_response += chunk_content
                 
-                # Check for section markers
-                if "REASONING:" in full_response and not in_reasoning:
-                    in_reasoning = True
+            # Check for section markers
+            if "REASONING:" in full_response and not in_reasoning:
+                in_reasoning = True
+                yield {
+                    "event": "llm_reasoning_start",
+                    "message": f"LLM started reasoning for {section} section",
+                    "timestamp": datetime.now().isoformat(),
+                    "metadata": {
+                        "section": section,
+                        "partial_reasoning": ""
+                    }
+                }
+            
+            if "SECTION CONTENT:" in full_response and not in_content:
+                in_content = True
+                in_reasoning = False
+                yield {
+                    "event": "llm_content_start",
+                    "message": f"LLM started generating content for {section} section",
+                    "timestamp": datetime.now().isoformat(),
+                    "metadata": {
+                        "section": section,
+                        "reasoning": reasoning_buffer,
+                        "partial_content": ""
+                    }
+                }
+            
+            # Accumulate reasoning or content
+            if in_reasoning and "SECTION CONTENT:" not in full_response:
+                reasoning_buffer += chunk_content
+                # Stream reasoning updates every few characters
+                if len(reasoning_buffer) % 50 == 0:  # Update every 50 chars
                     yield {
-                        "event": "llm_reasoning_start",
-                        "message": f"LLM started reasoning for {section} section",
+                        "event": "llm_reasoning_stream",
+                        "message": f"Streaming reasoning for {section} section",
                         "timestamp": datetime.now().isoformat(),
                         "metadata": {
                             "section": section,
-                            "partial_reasoning": ""
+                            "partial_reasoning": reasoning_buffer.replace("REASONING:", "").strip()
                         }
                     }
-                
-                if "SECTION CONTENT:" in full_response and not in_content:
-                    in_content = True
-                    in_reasoning = False
-                    yield {
-                        "event": "llm_content_start",
-                        "message": f"LLM started generating content for {section} section",
-                        "timestamp": datetime.now().isoformat(),
-                        "metadata": {
-                            "section": section,
-                            "reasoning": reasoning_buffer,
-                            "partial_content": ""
-                        }
-                    }
-                
-                # Accumulate reasoning or content
-                if in_reasoning and "SECTION CONTENT:" not in full_response:
-                    reasoning_buffer += chunk_content
-                    # Stream reasoning updates every few characters
-                    if len(reasoning_buffer) % 50 == 0:  # Update every 50 chars
-                        yield {
-                            "event": "llm_reasoning_stream",
-                            "message": f"Streaming reasoning for {section} section",
-                            "timestamp": datetime.now().isoformat(),
-                            "metadata": {
-                                "section": section,
-                                "partial_reasoning": reasoning_buffer.replace("REASONING:", "").strip()
-                            }
-                        }
                         
                 elif in_content:
                     content_buffer += chunk_content
