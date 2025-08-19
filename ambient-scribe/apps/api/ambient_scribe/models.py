@@ -20,6 +20,7 @@ class Transcript(BaseModel):
     created_at: datetime = Field(default_factory=datetime.now)
     filename: Optional[str] = Field(None, description="Original filename")
     audio_url: Optional[str] = Field(None, description="URL to access the audio file")
+    speaker_roles: Optional[Dict[int, str]] = Field(None, description="Mapping of speaker_tag to role (patient/provider)")
 
 class NoteRequest(BaseModel):
     """Request to generate a medical note."""
