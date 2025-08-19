@@ -17,7 +17,7 @@ class MedicalGuardrailsService:
         """Initialize the guardrails service with configuration."""
         self.settings = settings
         self._rails: Optional[LLMRails] = None
-        self._config_path = Path(__file__).parent.parent / "guardrails_config"
+        self._config_path = Path(settings.guardrails_config_path)
         
     async def initialize(self) -> None:
         """Initialize the NeMo Guardrails configuration."""
@@ -35,7 +35,7 @@ class MedicalGuardrailsService:
                 for model_config in config.models:
                     if model_config.type == "main":
                         # Update with current API settings
-                        model_config.engine = "openai"
+                        model_config.engine = "nvidia_ai_endpoints"
                         model_config.model = self.settings.llm_model
                         
                         # Set API configuration
@@ -44,7 +44,7 @@ class MedicalGuardrailsService:
                         
                         model_config.parameters.update({
                             "api_key": self.settings.nvidia_api_key,
-                            "api_base": self.settings.openai_base_url,
+                            "base_url": self.settings.openai_base_url,
                             "temperature": 0.1,
                             "max_tokens": 1024
                         })
