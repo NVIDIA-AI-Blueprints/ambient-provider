@@ -127,8 +127,9 @@ async def stream_note_service(
         except Exception:
             sections = []
 
-        # Fallback to SOAP defaults if we couldn't derive sections
+        # Only fallback to SOAP defaults if we couldn't derive sections
         if not sections:
+            logger.warning(f"Could not determine sections for template '{request.template_name}', using SOAP defaults")
             sections = ["subjective", "objective", "assessment", "plan"]
         
         for section in sections:
@@ -263,14 +264,8 @@ async def generate_section_service(
         "subjective": "Identify only the key subjective information (chief complaint, relevant symptoms, pertinent history). Exclude filler or repetition. Be concise. Do not include any other information.",
         "objective": "Extract objective findings (vitals, physical exam, observed data). Include only clear, factual observations. Avoid interpretation or speculation.",
         "assessment": "Summarize the clinical impression in 1–2 concise sentences. Highlight the main problem(s) and likely diagnosis. Avoid long differential lists unless essential.",
-        "plan": "Outline a brief treatment and follow-up plan. Use clear, actionable bullet points if possible. Keep to essentials, no verbose explanation.",
-        
-        # Administrative/metadata fields - should be brief and factual
-        "date": "Extract only the visit date mentioned in the transcript. If no specific date is mentioned, respond with 'Not specified'. Do not generate or assume dates.",
-        "patient_name": "Extract only the patient's name if explicitly mentioned. If not mentioned, respond with 'Not specified'. Do not generate names.",
-        "provider_name": "Extract only the healthcare provider's name if explicitly mentioned. If not mentioned, respond with 'Not specified'. Do not generate names.",
-        "visit_type": "Identify the type of visit (follow-up, initial, consultation, etc.) based on context. Keep to 1-3 words maximum.",
-        
+        "plan": "Outline a brief treatment and follow-up plan. Keep to essentials, no verbose explanation.",
+
         # Chief complaint and history sections
         "chief_complaint": "Extract the main reason for the visit in 1-2 sentences. Focus on what the patient states as their primary concern.",
         "history_present_illness": "Summarize the patient's description of their current problem, including onset, duration, and characteristics. Be concise.",
@@ -311,7 +306,7 @@ REASONING:
 [Your step-by-step analysis of the transcript for this section]
 
 SECTION CONTENT:
-[The final content for the {section} section]
+[The final content for the {section} section in paragraph form]
 
 Transcript:
 {transcript_text}"""
@@ -387,7 +382,7 @@ Transcript:
                     "timestamp": datetime.now().isoformat(),
                     "metadata": {
                         "section": section,
-                        "reasoning": reasoning_buffer,
+                        "reasoning": reasoning_buffer.replace("REASONING:", "").strip().replace('**', '').rstrip('*').lstrip(':').strip(),
                         "partial_content": ""
                     }
                 }
@@ -403,23 +398,22 @@ Transcript:
                         "timestamp": datetime.now().isoformat(),
                         "metadata": {
                             "section": section,
-                            "partial_reasoning": reasoning_buffer.replace("REASONING:", "").strip()
+                            "partial_reasoning": reasoning_buffer.replace("REASONING:", "").strip().replace('**', '').rstrip('*').lstrip(':').strip()
                         }
                     }
-                        
-                elif in_content:
-                    content_buffer += chunk_content
-                    # Stream content updates every few characters
-                    if len(content_buffer) % 30 == 0:  # Update every 30 chars
-                        yield {
-                            "event": "llm_content_stream",
-                            "message": f"Streaming content for {section} section",
-                            "timestamp": datetime.now().isoformat(),
-                            "metadata": {
+            elif in_content:
+                content_buffer += chunk_content
+                # Stream content updates every few characters
+                if len(content_buffer) % 30 == 0:  # Update every 30 chars
+                    yield {
+                        "event": "llm_content_stream",
+                        "message": f"Streaming content for {section} section",
+                        "timestamp": datetime.now().isoformat(),
+                                                    "metadata": {
                                 "section": section,
-                                "partial_content": content_buffer.replace("SECTION CONTENT:", "").strip()
+                                "partial_content": content_buffer.replace("SECTION CONTENT:", "").strip().replace('**', '').rstrip('*').strip()
                             }
-                        }
+                    }
         
         # Parse the final reasoning and content
         reasoning = ""
@@ -431,9 +425,31 @@ Transcript:
             section_content = parts[1].strip()
             reasoning = reasoning_part
         else:
-            # Fallback if the format isn't followed
-            section_content = full_response
-            reasoning = "LLM did not provide explicit reasoning"
+            # Fallback if the format isn't followed - try to extract just content without reasoning
+            if "SECTION CONTENT:" in full_response:
+                section_content = full_response.split("SECTION CONTENT:")[1].strip()
+                reasoning = "LLM provided section content without explicit reasoning format"
+            else:
+                section_content = full_response.strip()
+                reasoning = "LLM did not provide explicit reasoning"
+        
+        # Clean up reasoning content to remove formatting artifacts
+        if reasoning:
+            # Remove markdown artifacts and unwanted formatting
+            reasoning = reasoning.strip()
+            # Remove standalone asterisks and clean up formatting
+            reasoning = reasoning.replace('**\n', '').replace('\n**', '').replace('**', '')
+            # Remove excessive newlines and spaces
+            reasoning = '\n'.join(line.strip() for line in reasoning.split('\n') if line.strip())
+            # Remove any trailing asterisks or formatting and leading colons
+            reasoning = reasoning.rstrip('*').rstrip().lstrip('*').lstrip(':').strip()
+        
+        # Clean up section content to remove any unwanted formatting
+        if section_content:
+            # Remove any leading/trailing markdown formatting artifacts
+            section_content = section_content.strip()
+            # Remove any standalone asterisks or other formatting artifacts
+            section_content = section_content.replace('**\n', '').replace('\n**', '').replace('**', '')
         
         # Apply output guardrails to section content
         if settings.enable_guardrails and section_content:

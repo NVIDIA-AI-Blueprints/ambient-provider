@@ -136,13 +136,13 @@ def render_template(
         env = Environment(
             loader=FileSystemLoader(str(templates_dir)),
             autoescape=False,  # Medical notes are plain text/markdown
-            trim_blocks=True,
-            lstrip_blocks=True,
+            trim_blocks=False,  # Preserve exact formatting
+            lstrip_blocks=False,  # Preserve exact formatting
         )
 
         template = env.get_template(f"{template_name}.j2")
         rendered = template.render(**kwargs)
-        return rendered.strip()
+        return rendered
 
     except TemplateNotFound:
         # Fallback to built-in templates
@@ -150,10 +150,10 @@ def render_template(
         if template_name not in builtin:
             raise ValueError(f"Template '{template_name}' not found")
         try:
-            env = Environment(autoescape=False, trim_blocks=True, lstrip_blocks=True)
+            env = Environment(autoescape=False, trim_blocks=False, lstrip_blocks=False)
             template = env.from_string(builtin[template_name])
             rendered = template.render(**kwargs)
-            return rendered.strip()
+            return rendered
         except Exception as e:
             raise ValueError(f"Template rendering failed: {str(e)}")
     except Exception as e:
@@ -167,10 +167,10 @@ def render_template_preview(
     """Render a template with sample data for preview. Supports built-ins as fallback."""
 
     try:
-        env = Environment(loader=FileSystemLoader(str(templates_dir)), autoescape=False)
+        env = Environment(loader=FileSystemLoader(str(templates_dir)), autoescape=False, trim_blocks=False, lstrip_blocks=False)
         template = env.get_template(f"{template_name}.j2")
         rendered = template.render(**sample_data)
-        return rendered.strip()
+        return rendered
     except TemplateNotFound:
         # Fallback to built-in templates
         builtin = get_builtin_templates()
@@ -210,8 +210,19 @@ def extract_template_metadata(content: str) -> Dict[str, Any]:
     return metadata
 
 def detect_template_sections(content: str) -> List[str]:
-    """Detect sections in a template by analyzing variable usage."""
+    """Detect sections in a template by analyzing metadata and variable usage."""
     
+    # First, try to get sections from template metadata
+    metadata = extract_template_metadata(content)
+    if 'sections' in metadata:
+        sections_str = metadata['sections']
+        if isinstance(sections_str, str):
+            # Parse comma-separated sections
+            sections = [s.strip() for s in sections_str.split(',') if s.strip()]
+            if sections:
+                return sections
+    
+    # Fallback: detect sections from template content
     sections = []
     
     # Look for common section variables
@@ -219,7 +230,10 @@ def detect_template_sections(content: str) -> List[str]:
         'subjective', 'objective', 'assessment', 'plan',
         'chief_complaint', 'history', 'exam', 'diagnosis',
         'medications', 'allergies', 'vital_signs',
-        'social_history', 'family_history', 'review_of_systems'
+        'social_history', 'family_history', 'review_of_systems',
+        'interval_history', 'current_symptoms', 'follow_up',
+        'history_present_illness', 'past_medical_history',
+        'medication_changes', 'patient_education'
     ]
     
     content_lower = content.lower()
