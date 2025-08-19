@@ -19,6 +19,7 @@ dependencies = [
     "soundfile>=0.12.0",
     "numpy>=1.24.0",
     "nemoguardrails>=0.9.0",
+    "langchain-nvidia-ai-endpoints>=0.3.16",
 ]
 
 [tool.setuptools]
