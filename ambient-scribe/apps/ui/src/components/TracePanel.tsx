@@ -57,14 +57,24 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
           
           // Update streaming content based on event type
           if (eventType === 'llm_reasoning_stream' && trace.metadata?.partial_reasoning) {
+            // Clean up partial reasoning
+            let cleanReasoning = trace.metadata.partial_reasoning
+              .replace(/\*\*\n?/g, '') // Remove standalone asterisks
+              .replace(/^\s+|\s+$/gm, '') // Trim lines
+              .replace(/^:+/, '') // Remove leading colons
+              .trim()
             currentGroup.currentStreaming = {
               type: 'reasoning',
-              text: trace.metadata.partial_reasoning
+              text: cleanReasoning
             }
           } else if (eventType === 'llm_content_stream' && trace.metadata?.partial_content) {
+            // Clean up partial content
+            let cleanContent = trace.metadata.partial_content
+              .replace(/\*\*\n?/g, '') // Remove standalone asterisks
+              .trim()
             currentGroup.currentStreaming = {
               type: 'content',
-              text: trace.metadata.partial_content
+              text: cleanContent
             }
           } else if (eventType === 'llm_reasoning_complete') {
             // Mark the section as completed and store both reasoning and content
@@ -73,7 +83,14 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
             
             // Store reasoning and content separately for proper display
             if (trace.metadata?.reasoning) {
-              currentGroup.reasoning = trace.metadata.reasoning
+              // Clean up reasoning content
+              let cleanReasoning = trace.metadata.reasoning
+                .replace(/\*\*\n?/g, '') // Remove standalone asterisks
+                .replace(/^\s+|\s+$/gm, '') // Trim lines
+                .replace(/\n{3,}/g, '\n\n') // Reduce excessive line breaks
+                .replace(/^:+/, '') // Remove leading colons
+                .trim()
+              currentGroup.reasoning = cleanReasoning
             }
             
             if (trace.metadata?.section_content) {
