@@ -2,6 +2,7 @@
 from datetime import datetime
 from typing import AsyncGenerator, Dict, Any
 from openai import AsyncOpenAI
+from nemoguardrails import LLMRails, RailsConfig
 import logging
 
 from ambient_scribe.models import (
@@ -126,8 +127,9 @@ async def stream_note_service(
         except Exception:
             sections = []
 
-        # Fallback to SOAP defaults if we couldn't derive sections
+        # Only fallback to SOAP defaults if we couldn't derive sections
         if not sections:
+            logger.warning(f"Could not determine sections for template '{request.template_name}', using SOAP defaults")
             sections = ["subjective", "objective", "assessment", "plan"]
         
         for section in sections:
@@ -248,18 +250,54 @@ async def generate_section_service(
 ) -> AsyncGenerator[Dict[str, Any], None]:
     """Generate content for a specific note section with streaming traces."""
     
+    # Initialize NeMo Guardrails if enabled
+    rails = None
+    if settings.enable_guardrails and settings.guardrails_config_path:
+        try:
+            config = RailsConfig.from_path(settings.guardrails_config_path)
+            rails = LLMRails(config)
+        except Exception as e:
+            logger.warning(f"Failed to initialize NeMo Guardrails: {str(e)}")
+    
     section_prompts = {
-        "subjective": "Extract the subjective information (patient's complaints, symptoms, history) from this transcript:",
-        "objective": "Extract the objective information (physical exam findings, vital signs, observations) from this transcript:",
-        "assessment": "Provide a clinical assessment and diagnosis based on this transcript:",
-        "plan": "Create a treatment plan and follow-up recommendations based on this transcript:"
+        # Core SOAP sections
+        "subjective": "Identify only the key subjective information (chief complaint, relevant symptoms, pertinent history). Exclude filler or repetition. Be concise. Do not include any other information.",
+        "objective": "Extract objective findings (vitals, physical exam, observed data). Include only clear, factual observations. Avoid interpretation or speculation.",
+        "assessment": "Summarize the clinical impression in 1–2 concise sentences. Highlight the main problem(s) and likely diagnosis. Avoid long differential lists unless essential.",
+        "plan": "Outline a brief treatment and follow-up plan. Keep to essentials, no verbose explanation.",
+
+        # Chief complaint and history sections
+        "chief_complaint": "Extract the main reason for the visit in 1-2 sentences. Focus on what the patient states as their primary concern.",
+        "history_present_illness": "Summarize the patient's description of their current problem, including onset, duration, and characteristics. Be concise.",
+        "interval_history": "Extract what has happened since the last visit. Include changes in symptoms, treatments tried, or new concerns. Be brief.",
+        "current_symptoms": "List current symptoms mentioned by the patient. Use bullet points if multiple symptoms. Be concise.",
+        
+        # Review and history sections
+        "review_of_systems": "Extract any systematic review mentioned. If not performed, state 'Not performed'. Keep brief.",
+        "past_medical_history": "Extract significant past medical conditions mentioned. If none discussed, state 'Not discussed'.",
+        "medications": "List current medications mentioned. If none discussed, state 'Not discussed'.",
+        "allergies": "Extract any allergies mentioned. If none stated, use 'NKDA' or 'Not discussed'.",
+        "social_history": "Extract relevant social history (smoking, alcohol, occupation, etc.) if mentioned. Be brief.",
+        
+        # Care planning sections
+        "follow_up": "Extract follow-up instructions or next appointment plans. Be specific but concise.",
+        "medication_changes": "Identify any medication changes, additions, or discontinuations discussed. If none, state 'No changes discussed'.",
+        "patient_education": "Extract any education or instructions given to the patient. If none provided, state 'None documented'.",
+        "additional_notes": "Extract any other relevant information not covered in other sections. Keep brief."
     }
     
     base_prompt = section_prompts.get(section, f'Extract {section} information from this transcript:')
     system_message = "You are a medical professional creating clinical notes. Be concise and accurate."
     
     # Enhanced prompt that encourages reasoning
-    enhanced_prompt = f"""{base_prompt}
+    enhanced_prompt = f"""
+    You are a medical professional creating clinical notes. Be concise and accurate. 
+    
+    For each section, you will be given a transcript of a patient's visit. You will need to extract the information for the section from the transcript.
+    
+    Please generate a reasoning trace with clear makrdonw and the final output of section contexts hould be a simple text paragraph description. 
+    
+    {base_prompt}
 
 Please provide your reasoning process step by step, then give the final section content.
 
@@ -268,7 +306,7 @@ REASONING:
 [Your step-by-step analysis of the transcript for this section]
 
 SECTION CONTENT:
-[The final content for the {section} section]
+[The final content for the {section} section in paragraph form]
 
 Transcript:
 {transcript_text}"""
@@ -289,17 +327,22 @@ Transcript:
     }
     
     try:
-        # Enable streaming for real-time response
-        stream = await client.chat.completions.create(
-            model=settings.llm_model,
-            messages=[
-                {"role": "system", "content": system_message},
-                {"role": "user", "content": enhanced_prompt}
-            ],
-            max_tokens=1024,
-            temperature=0.1,
-            stream=True
-        )
+        # Use NeMo Guardrails if enabled and initialized
+        if rails is not None:
+            messages = [{"role": "user", "content": enhanced_prompt}]
+            stream = rails.stream_async(messages=messages)
+        else:
+            # Default OpenAI streaming
+            stream = await client.chat.completions.create(
+                model=settings.llm_model,
+                messages=[
+                    {"role": "system", "content": system_message},
+                    {"role": "user", "content": enhanced_prompt}
+                ],
+                max_tokens=1024,
+                temperature=0.1,
+                stream=True
+            )
         
         full_response = ""
         reasoning_buffer = ""
@@ -309,65 +352,68 @@ Transcript:
         
         # Stream the LLM response chunk by chunk
         async for chunk in stream:
-            if chunk.choices[0].delta.content:
-                chunk_content = chunk.choices[0].delta.content
+            # Handle different chunk formats for OpenAI vs NeMo Guardrails
+            if rails is not None:
+                chunk_content = chunk  # NeMo Guardrails returns text directly
+                full_response += chunk_content
+            else:
+                chunk_content = chunk.choices[0].delta.content if chunk.choices[0].delta.content else ""
                 full_response += chunk_content
                 
-                # Check for section markers
-                if "REASONING:" in full_response and not in_reasoning:
-                    in_reasoning = True
+            # Check for section markers
+            if "REASONING:" in full_response and not in_reasoning:
+                in_reasoning = True
+                yield {
+                    "event": "llm_reasoning_start",
+                    "message": f"LLM started reasoning for {section} section",
+                    "timestamp": datetime.now().isoformat(),
+                    "metadata": {
+                        "section": section,
+                        "partial_reasoning": ""
+                    }
+                }
+            
+            if "SECTION CONTENT:" in full_response and not in_content:
+                in_content = True
+                in_reasoning = False
+                yield {
+                    "event": "llm_content_start",
+                    "message": f"LLM started generating content for {section} section",
+                    "timestamp": datetime.now().isoformat(),
+                    "metadata": {
+                        "section": section,
+                        "reasoning": reasoning_buffer.replace("REASONING:", "").strip().replace('**', '').rstrip('*').lstrip(':').strip(),
+                        "partial_content": ""
+                    }
+                }
+            
+            # Accumulate reasoning or content
+            if in_reasoning and "SECTION CONTENT:" not in full_response:
+                reasoning_buffer += chunk_content
+                # Stream reasoning updates every few characters
+                if len(reasoning_buffer) % 50 == 0:  # Update every 50 chars
                     yield {
-                        "event": "llm_reasoning_start",
-                        "message": f"LLM started reasoning for {section} section",
+                        "event": "llm_reasoning_stream",
+                        "message": f"Streaming reasoning for {section} section",
                         "timestamp": datetime.now().isoformat(),
                         "metadata": {
                             "section": section,
-                            "partial_reasoning": ""
+                            "partial_reasoning": reasoning_buffer.replace("REASONING:", "").strip().replace('**', '').rstrip('*').lstrip(':').strip()
                         }
                     }
-                
-                if "SECTION CONTENT:" in full_response and not in_content:
-                    in_content = True
-                    in_reasoning = False
+            elif in_content:
+                content_buffer += chunk_content
+                # Stream content updates every few characters
+                if len(content_buffer) % 30 == 0:  # Update every 30 chars
                     yield {
-                        "event": "llm_content_start",
-                        "message": f"LLM started generating content for {section} section",
+                        "event": "llm_content_stream",
+                        "message": f"Streaming content for {section} section",
                         "timestamp": datetime.now().isoformat(),
-                        "metadata": {
-                            "section": section,
-                            "reasoning": reasoning_buffer,
-                            "partial_content": ""
-                        }
+                                                    "metadata": {
+                                "section": section,
+                                "partial_content": content_buffer.replace("SECTION CONTENT:", "").strip().replace('**', '').rstrip('*').strip()
+                            }
                     }
-                
-                # Accumulate reasoning or content
-                if in_reasoning and "SECTION CONTENT:" not in full_response:
-                    reasoning_buffer += chunk_content
-                    # Stream reasoning updates every few characters
-                    if len(reasoning_buffer) % 50 == 0:  # Update every 50 chars
-                        yield {
-                            "event": "llm_reasoning_stream",
-                            "message": f"Streaming reasoning for {section} section",
-                            "timestamp": datetime.now().isoformat(),
-                            "metadata": {
-                                "section": section,
-                                "partial_reasoning": reasoning_buffer.replace("REASONING:", "").strip()
-                            }
-                        }
-                        
-                elif in_content:
-                    content_buffer += chunk_content
-                    # Stream content updates every few characters
-                    if len(content_buffer) % 30 == 0:  # Update every 30 chars
-                        yield {
-                            "event": "llm_content_stream",
-                            "message": f"Streaming content for {section} section",
-                            "timestamp": datetime.now().isoformat(),
-                            "metadata": {
-                                "section": section,
-                                "partial_content": content_buffer.replace("SECTION CONTENT:", "").strip()
-                            }
-                        }
         
         # Parse the final reasoning and content
         reasoning = ""
@@ -379,9 +425,31 @@ Transcript:
             section_content = parts[1].strip()
             reasoning = reasoning_part
         else:
-            # Fallback if the format isn't followed
-            section_content = full_response
-            reasoning = "LLM did not provide explicit reasoning"
+            # Fallback if the format isn't followed - try to extract just content without reasoning
+            if "SECTION CONTENT:" in full_response:
+                section_content = full_response.split("SECTION CONTENT:")[1].strip()
+                reasoning = "LLM provided section content without explicit reasoning format"
+            else:
+                section_content = full_response.strip()
+                reasoning = "LLM did not provide explicit reasoning"
+        
+        # Clean up reasoning content to remove formatting artifacts
+        if reasoning:
+            # Remove markdown artifacts and unwanted formatting
+            reasoning = reasoning.strip()
+            # Remove standalone asterisks and clean up formatting
+            reasoning = reasoning.replace('**\n', '').replace('\n**', '').replace('**', '')
+            # Remove excessive newlines and spaces
+            reasoning = '\n'.join(line.strip() for line in reasoning.split('\n') if line.strip())
+            # Remove any trailing asterisks or formatting and leading colons
+            reasoning = reasoning.rstrip('*').rstrip().lstrip('*').lstrip(':').strip()
+        
+        # Clean up section content to remove any unwanted formatting
+        if section_content:
+            # Remove any leading/trailing markdown formatting artifacts
+            section_content = section_content.strip()
+            # Remove any standalone asterisks or other formatting artifacts
+            section_content = section_content.replace('**\n', '').replace('\n**', '').replace('**', '')
         
         # Apply output guardrails to section content
         if settings.enable_guardrails and section_content:
@@ -426,16 +494,23 @@ def format_transcript_with_speakers(transcript: Transcript) -> str:
     """Format transcript for LLM processing with enhanced speaker visualization."""
     
     formatted_text = []
-    speaker_roles = {}  # Track potential roles based on content
     
-    # First pass - try to identify speaker roles
-    for segment in transcript.segments:
-        text_lower = segment.text.lower()
-        if segment.speaker_tag:
-            if any(term in text_lower for term in ["my symptoms", "i feel", "i have been", "i am experiencing"]):
-                speaker_roles[segment.speaker_tag] = "Patient"
-            elif any(term in text_lower for term in ["recommend", "prescribe", "diagnosis", "examination", "assessment"]):
-                speaker_roles[segment.speaker_tag] = "Provider"
+    # Use stored speaker roles if available, otherwise fall back to keyword matching
+    if transcript.speaker_roles:
+        speaker_roles = {
+            tag: role.title() for tag, role in transcript.speaker_roles.items()
+        }
+    else:
+        speaker_roles = {}  # Track potential roles based on content
+        
+        # First pass - try to identify speaker roles
+        for segment in transcript.segments:
+            text_lower = segment.text.lower()
+            if segment.speaker_tag:
+                if any(term in text_lower for term in ["my symptoms", "i feel", "i have been", "i am experiencing"]):
+                    speaker_roles[segment.speaker_tag] = "Patient"
+                elif any(term in text_lower for term in ["recommend", "prescribe", "diagnosis", "examination", "assessment"]):
+                    speaker_roles[segment.speaker_tag] = "Provider"
     
     # Format transcript with roles
     for segment in transcript.segments:

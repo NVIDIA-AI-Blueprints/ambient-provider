@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { TraceEvent } from '@/lib/schema'
 import { Activity, CheckCircle2, AlertCircle, Loader2, ChevronDown, Brain, FileText, Zap } from 'lucide-react'
+import { MarkdownRenderer } from './MarkdownRenderer'
 
 interface TracePanelProps {
   traces: TraceEvent[]
@@ -56,14 +57,24 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
           
           // Update streaming content based on event type
           if (eventType === 'llm_reasoning_stream' && trace.metadata?.partial_reasoning) {
+            // Clean up partial reasoning
+            let cleanReasoning = trace.metadata.partial_reasoning
+              .replace(/\*\*\n?/g, '') // Remove standalone asterisks
+              .replace(/^\s+|\s+$/gm, '') // Trim lines
+              .replace(/^:+/, '') // Remove leading colons
+              .trim()
             currentGroup.currentStreaming = {
               type: 'reasoning',
-              text: trace.metadata.partial_reasoning
+              text: cleanReasoning
             }
           } else if (eventType === 'llm_content_stream' && trace.metadata?.partial_content) {
+            // Clean up partial content
+            let cleanContent = trace.metadata.partial_content
+              .replace(/\*\*\n?/g, '') // Remove standalone asterisks
+              .trim()
             currentGroup.currentStreaming = {
               type: 'content',
-              text: trace.metadata.partial_content
+              text: cleanContent
             }
           } else if (eventType === 'llm_reasoning_complete') {
             // Mark the section as completed and store both reasoning and content
@@ -72,7 +83,14 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
             
             // Store reasoning and content separately for proper display
             if (trace.metadata?.reasoning) {
-              currentGroup.reasoning = trace.metadata.reasoning
+              // Clean up reasoning content
+              let cleanReasoning = trace.metadata.reasoning
+                .replace(/\*\*\n?/g, '') // Remove standalone asterisks
+                .replace(/^\s+|\s+$/gm, '') // Trim lines
+                .replace(/\n{3,}/g, '\n\n') // Reduce excessive line breaks
+                .replace(/^:+/, '') // Remove leading colons
+                .trim()
+              currentGroup.reasoning = cleanReasoning
             }
             
             if (trace.metadata?.section_content) {
@@ -228,12 +246,12 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
     }, [text, isStreaming])
     
     return (
-      <span className="whitespace-pre-wrap">
-        {displayedText}
+      <div className="relative">
+        <MarkdownRenderer content={displayedText} className="prose-blue" />
         {isStreaming && (
-          <span className="ml-1 inline-block w-2 h-4 bg-blue-500 animate-pulse rounded-sm opacity-75"></span>
+          <span className="ml-1 inline-block w-2 h-4 bg-blue-500 animate-pulse rounded-sm opacity-75 absolute top-0 right-0"></span>
         )}
-      </span>
+      </div>
     )
   }
 
@@ -363,8 +381,8 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                               <Brain className="w-3 h-3" />
                               <span>LLM Reasoning</span>
                             </div>
-                            <div className="text-sm bg-purple-50 border border-purple-200 rounded p-3 whitespace-pre-wrap">
-                              {group.reasoning}
+                            <div className="text-sm bg-purple-50 border border-purple-200 rounded p-3">
+                              <MarkdownRenderer content={group.reasoning} className="prose-purple" />
                             </div>
                           </div>
                         )}
@@ -376,8 +394,8 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                               <FileText className="w-3 h-3" />
                               <span>Generated Content</span>
                             </div>
-                            <div className="text-sm bg-green-50 border border-green-200 rounded p-3 whitespace-pre-wrap">
-                              {group.sectionContent}
+                            <div className="text-sm bg-green-50 border border-green-200 rounded p-3">
+                              <MarkdownRenderer content={group.sectionContent} className="prose-green" />
                             </div>
                           </div>
                         )}
@@ -410,8 +428,8 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                                     <FileText className="w-3 h-3" />
                                     <span>Generated Content</span>
                                   </div>
-                                  <div className="text-sm bg-green-50 border border-green-200 rounded p-3 whitespace-pre-wrap">
-                                    {latestEvent.metadata.section_content}
+                                  <div className="text-sm bg-green-50 border border-green-200 rounded p-3">
+                                    <MarkdownRenderer content={latestEvent.metadata.section_content} className="prose-green" />
                                   </div>
                                 </div>
                               )}

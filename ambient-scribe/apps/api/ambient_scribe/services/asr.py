@@ -11,6 +11,60 @@ from datetime import datetime
 
 from ambient_scribe.models import Transcript, TranscriptSegment
 from ambient_scribe.deps import Settings
+import json
+
+async def detect_speaker_roles(transcript: Transcript, settings: Settings) -> dict:
+    """Simple LLM call to detect which speaker ID is patient vs provider."""
+    try:
+        from openai import AsyncOpenAI
+        
+        # Prepare sample text from first few segments
+        sample_segments = []
+        for segment in transcript.segments[:5]:  # First 5 segments only
+            if segment.speaker_tag:
+                sample_segments.append(f"Speaker {segment.speaker_tag}: {segment.text}")
+        
+        if not sample_segments:
+            return {}
+        
+        sample_text = "\n".join(sample_segments)
+        
+        prompt = f"""Analyze this medical conversation and determine which speaker is the patient and which is the provider/doctor.
+
+{sample_text}
+
+Return only a JSON object: {{"patient": speaker_number, "provider": speaker_number}}"""
+
+        client = AsyncOpenAI(
+            api_key=settings.nvidia_api_key,
+            base_url=settings.openai_base_url
+        )
+        response = await client.chat.completions.create(
+            model=settings.llm_model,
+            messages=[
+                {"role": "system", "content": "You are a medical transcript analyzer. Return only JSON."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.1,
+            max_tokens=50
+        )
+        
+        result_text = response.choices[0].message.content.strip()
+        print(f"DEBUG: Speaker role detection result: {result_text}")
+        result_json = json.loads(result_text)
+        
+        # Convert to our format: {speaker_id: "patient"/"provider"}
+        speaker_roles = {}
+        if "patient" in result_json:
+            speaker_roles[result_json["patient"]] = "patient"
+        if "provider" in result_json:
+            speaker_roles[result_json["provider"]] = "provider"
+            
+        return speaker_roles
+        
+    except Exception as e:
+        print(f"Warning: Speaker role detection failed: {e}")
+        return {}
 
 async def transcribe_audio_file(
     file_path: Path,
@@ -68,7 +122,8 @@ async def transcribe_audio_file(
         # Calculate total duration
         duration = segments[-1].end if segments else 0.0
         
-        return Transcript(
+        # Create transcript
+        transcript = Transcript(
             id=transcript_id,
             segments=segments,
             language=settings.riva_language,
@@ -76,6 +131,11 @@ async def transcribe_audio_file(
             filename=filename,
             created_at=datetime.now()
         )
+        
+        # Detect speaker roles
+        transcript.speaker_roles = await detect_speaker_roles(transcript, settings)
+        
+        return transcript
         
     except Exception as e:
         raise Exception(f"ASR transcription failed: {str(e)}")
@@ -430,7 +490,8 @@ async def mock_transcribe_audio_file(
         )
     ]
     
-    return Transcript(
+    # Create transcript
+    transcript = Transcript(
         id=transcript_id,
         segments=segments,
         language="en-US",
@@ -438,3 +499,8 @@ async def mock_transcribe_audio_file(
         filename=filename,
         created_at=datetime.now()
     )
+    
+    # Detect speaker roles
+    transcript.speaker_roles = await detect_speaker_roles(transcript, settings)
+    
+    return transcript

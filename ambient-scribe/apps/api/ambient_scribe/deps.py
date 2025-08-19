@@ -38,8 +38,8 @@ class Settings(BaseSettings):
     transcription_timeout: int = 300  # 5 minutes
     
     # Guardrails Configuration
-    enable_guardrails: bool = True
-    guardrails_config_path: str = "./guardrails_config"
+    enable_guardrails: bool = False
+    guardrails_config_path: str = os.path.join(os.path.dirname(os.path.dirname(__file__)), "config")
     guardrails_log_level: str = "INFO"
     
     class Config:

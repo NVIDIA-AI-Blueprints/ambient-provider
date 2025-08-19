@@ -104,6 +104,14 @@ export function TranscriptViewer({ transcript, isLoading, onSeekToTime }: Transc
 
   const getSpeakerLabel = (speakerTag?: number) => {
     if (!speakerTag || speakerTag === 0) return 'Speaker'
+    
+    // Use stored speaker roles if available
+    if (transcript?.speaker_roles && transcript.speaker_roles[speakerTag]) {
+      const role = transcript.speaker_roles[speakerTag]
+      return role === 'patient' ? 'Patient' : role === 'provider' ? 'Provider' : `Speaker ${speakerTag}`
+    }
+    
+    // Fallback to original hardcoded logic
     if (speakerTag === 2) return 'Provider'
     if (speakerTag === 1) return 'Patient'
     return `Speaker ${speakerTag}`

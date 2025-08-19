@@ -227,13 +227,37 @@ function App() {
     // Lock the current template for this transcript
     setLockedTemplates(prev => new Set([...prev, selectedTemplate]))
 
-    // Show generating state with clear progress indicators
-    const info = templates.find(t => t.name === selectedTemplate)
-    if (info) {
-      const generatingNote = (info.sections || [])
-        .map(s => `## ${s.charAt(0).toUpperCase() + s.slice(1)}\n\n*🤖 AI is analyzing your transcript for this section...*\n\n*Watch the traces panel on the right to see the reasoning process in real-time.*\n`)
-        .join('\n')
-      setNote(generatingNote)
+    // Show generating state while preserving original template format
+    try {
+      // Try to get the template preview to preserve original formatting
+      const preview = await AmbientScribeAPI.previewTemplate(selectedTemplate)
+      if (preview?.rendered_content) {
+        // Replace content with generating messages while keeping the structure
+        const generatingNote = preview.rendered_content.replace(
+          /(?<=##[^\n]+\n)([^#]+?)(?=\n##|$)/g,
+          '\n*AI is analyzing your transcript for this section...*\n\n*Watch the traces panel on the right to see the reasoning process in real-time.*\n'
+        )
+        setNote(generatingNote)
+      } else {
+        // Fallback to section-based approach if preview fails
+        const info = templates.find(t => t.name === selectedTemplate)
+        if (info) {
+          const generatingNote = (info.sections || [])
+            .map(s => `## ${s.charAt(0).toUpperCase() + s.slice(1)}\n\n*AI is analyzing your transcript for this section...*\n\n*Watch the traces panel on the right to see the reasoning process in real-time.*\n`)
+            .join('\n')
+          setNote(generatingNote)
+        }
+      }
+    } catch (error) {
+      console.error('Failed to get template preview for generating state:', error)
+      // Fallback to section-based approach
+      const info = templates.find(t => t.name === selectedTemplate)
+      if (info) {
+        const generatingNote = (info.sections || [])
+          .map(s => `## ${s.charAt(0).toUpperCase() + s.slice(1)}\n\n*AI is analyzing your transcript for this section...*\n\n*Watch the traces panel on the right to see the reasoning process in real-time.*\n`)
+          .join('\n')
+        setNote(generatingNote)
+      }
     }
 
     try {
