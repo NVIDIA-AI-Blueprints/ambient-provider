@@ -1,14 +1,10 @@
 {# Template: SOAP Note - Detailed
 # Description: Comprehensive SOAP format with additional sections
-# Sections: chief_complaint, history_present_illness, subjective, objective, assessment, plan, follow_up
+# Sections: chief_complaint, history_present_illness, review_of_systems, past_medical_history, medications, allergies, social_history, assessment, plan, follow_up
 # Custom: false
 #}
 
 # Detailed SOAP Note
-
-**Date:** {{ date or "Not specified" }}
-**Patient:** {{ patient_name or "Not specified" }}  
-**Provider:** {{ provider_name or "Not specified" }}
 
 ## Chief Complaint
 {{ chief_complaint or "Chief complaint not clearly stated in transcript." }}
@@ -31,15 +27,10 @@
 ## Social History
 {{ social_history or "No social history obtained." }}
 
-## Physical Examination
-{{ objective or "No physical examination findings documented." }}
-
-## Assessment and Plan
-
-### Assessment
+## Assessment
 {{ assessment or "No clinical assessment provided." }}
 
-### Plan
+## Plan
 {{ plan or "No treatment plan discussed." }}
 
 ## Follow-up

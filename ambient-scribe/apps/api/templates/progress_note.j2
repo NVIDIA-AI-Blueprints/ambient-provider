@@ -1,15 +1,10 @@
 {# Template: Progress Note
 # Description: Follow-up progress note format
-# Sections: interval_history, subjective, objective, assessment, plan, follow_up
+# Sections: interval_history, current_symptoms, examination_findings, assessment, plan, medication_changes, follow_up, patient_education
 # Custom: false
 #}
 
 # Progress Note
-
-**Date:** {{ date or "Not specified" }}
-**Patient:** {{ patient_name or "Not specified" }}
-**Provider:** {{ provider_name or "Not specified" }}
-**Visit Type:** Progress/Follow-up
 
 ## Interval History
 {{ interval_history or subjective or "No interval history since last visit documented." }}
@@ -18,7 +13,7 @@
 {{ current_symptoms or "No current symptoms discussed." }}
 
 ## Examination Findings
-{{ objective or "No examination findings documented." }}
+{{ examination_findings or "No examination findings documented." }}
 
 ## Assessment
 {{ assessment or "No assessment provided for this visit." }}
