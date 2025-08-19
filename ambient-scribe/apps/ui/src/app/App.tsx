@@ -231,7 +231,7 @@ function App() {
     const info = templates.find(t => t.name === selectedTemplate)
     if (info) {
       const generatingNote = (info.sections || [])
-        .map(s => `## ${s.charAt(0).toUpperCase() + s.slice(1)}\n\n*🤖 AI is analyzing your transcript for this section...*\n\n*Watch the traces panel on the right to see the reasoning process in real-time.*\n`)
+        .map(s => `## ${s.charAt(0).toUpperCase() + s.slice(1)}\n\n*AI is analyzing your transcript for this section...*\n\n*Watch the traces panel on the right to see the reasoning process in real-time.*\n`)
         .join('\n')
       setNote(generatingNote)
     }

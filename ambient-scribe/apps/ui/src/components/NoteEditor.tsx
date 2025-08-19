@@ -545,7 +545,14 @@ export function NoteEditor({
                       </span>
                       <div className="flex-1 min-w-0">
                         <div className="text-xs text-gray-500 mb-1">
-                          {segment.speaker_tag === 1 ? 'Patient' : segment.speaker_tag === 2 ? 'Provider' : `Speaker ${segment.speaker_tag || 0}`}
+                          {(() => {
+                            if (!segment.speaker_tag) return 'Speaker 0'
+                            if (normalizedTranscript?.speaker_roles?.[segment.speaker_tag]) {
+                              const role = normalizedTranscript.speaker_roles[segment.speaker_tag]
+                              return role === 'patient' ? 'Patient' : role === 'provider' ? 'Provider' : `Speaker ${segment.speaker_tag}`
+                            }
+                            return segment.speaker_tag === 1 ? 'Patient' : segment.speaker_tag === 2 ? 'Provider' : `Speaker ${segment.speaker_tag}`
+                          })()}
                         </div>
                         <div className="text-gray-800 truncate">
                           {segment.text.slice(0, 80)}{segment.text.length > 80 ? '...' : ''}
@@ -677,8 +684,16 @@ export function NoteEditor({
                       segment.text.toLowerCase().includes(timestampFilter.toLowerCase())
                     )
                     .map((segment, index) => {
-                      const speakerLabel = segment.speaker_tag === 1 ? 'Patient' : segment.speaker_tag === 2 ? 'Provider' : `Speaker ${segment.speaker_tag || 0}`
-                      const SpeakerIcon = segment.speaker_tag === 1 ? User : segment.speaker_tag === 2 ? Users : User
+                      const getSpeakerLabel = (speakerTag?: number) => {
+                        if (!speakerTag) return 'Speaker 0'
+                        if (normalizedTranscript?.speaker_roles?.[speakerTag]) {
+                          const role = normalizedTranscript.speaker_roles[speakerTag]
+                          return role === 'patient' ? 'Patient' : role === 'provider' ? 'Provider' : `Speaker ${speakerTag}`
+                        }
+                        return speakerTag === 1 ? 'Patient' : speakerTag === 2 ? 'Provider' : `Speaker ${speakerTag}`
+                      }
+                      const speakerLabel = getSpeakerLabel(segment.speaker_tag)
+                      const SpeakerIcon = speakerLabel === 'Patient' ? User : speakerLabel === 'Provider' ? Users : User
                       
                       return (
                         <button

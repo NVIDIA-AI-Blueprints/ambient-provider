@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { TraceEvent } from '@/lib/schema'
 import { Activity, CheckCircle2, AlertCircle, Loader2, ChevronDown, Brain, FileText, Zap } from 'lucide-react'
+import { MarkdownRenderer } from './MarkdownRenderer'
 
 interface TracePanelProps {
   traces: TraceEvent[]
@@ -228,12 +229,12 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
     }, [text, isStreaming])
     
     return (
-      <span className="whitespace-pre-wrap">
-        {displayedText}
+      <div className="relative">
+        <MarkdownRenderer content={displayedText} className="prose-blue" />
         {isStreaming && (
-          <span className="ml-1 inline-block w-2 h-4 bg-blue-500 animate-pulse rounded-sm opacity-75"></span>
+          <span className="ml-1 inline-block w-2 h-4 bg-blue-500 animate-pulse rounded-sm opacity-75 absolute top-0 right-0"></span>
         )}
-      </span>
+      </div>
     )
   }
 
@@ -363,8 +364,8 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                               <Brain className="w-3 h-3" />
                               <span>LLM Reasoning</span>
                             </div>
-                            <div className="text-sm bg-purple-50 border border-purple-200 rounded p-3 whitespace-pre-wrap">
-                              {group.reasoning}
+                            <div className="text-sm bg-purple-50 border border-purple-200 rounded p-3">
+                              <MarkdownRenderer content={group.reasoning} className="prose-purple" />
                             </div>
                           </div>
                         )}
@@ -376,8 +377,8 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                               <FileText className="w-3 h-3" />
                               <span>Generated Content</span>
                             </div>
-                            <div className="text-sm bg-green-50 border border-green-200 rounded p-3 whitespace-pre-wrap">
-                              {group.sectionContent}
+                            <div className="text-sm bg-green-50 border border-green-200 rounded p-3">
+                              <MarkdownRenderer content={group.sectionContent} className="prose-green" />
                             </div>
                           </div>
                         )}
@@ -410,8 +411,8 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                                     <FileText className="w-3 h-3" />
                                     <span>Generated Content</span>
                                   </div>
-                                  <div className="text-sm bg-green-50 border border-green-200 rounded p-3 whitespace-pre-wrap">
-                                    {latestEvent.metadata.section_content}
+                                  <div className="text-sm bg-green-50 border border-green-200 rounded p-3">
+                                    <MarkdownRenderer content={latestEvent.metadata.section_content} className="prose-green" />
                                   </div>
                                 </div>
                               )}
