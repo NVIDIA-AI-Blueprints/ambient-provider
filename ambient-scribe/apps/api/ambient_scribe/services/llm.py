@@ -259,17 +259,50 @@ async def generate_section_service(
             logger.warning(f"Failed to initialize NeMo Guardrails: {str(e)}")
     
     section_prompts = {
+        # Core SOAP sections
         "subjective": "Identify only the key subjective information (chief complaint, relevant symptoms, pertinent history). Exclude filler or repetition. Be concise. Do not include any other information.",
         "objective": "Extract objective findings (vitals, physical exam, observed data). Include only clear, factual observations. Avoid interpretation or speculation.",
         "assessment": "Summarize the clinical impression in 1–2 concise sentences. Highlight the main problem(s) and likely diagnosis. Avoid long differential lists unless essential.",
-        "plan": "Outline a brief treatment and follow-up plan. Use clear, actionable bullet points if possible. Keep to essentials, no verbose explanation."
+        "plan": "Outline a brief treatment and follow-up plan. Use clear, actionable bullet points if possible. Keep to essentials, no verbose explanation.",
+        
+        # Administrative/metadata fields - should be brief and factual
+        "date": "Extract only the visit date mentioned in the transcript. If no specific date is mentioned, respond with 'Not specified'. Do not generate or assume dates.",
+        "patient_name": "Extract only the patient's name if explicitly mentioned. If not mentioned, respond with 'Not specified'. Do not generate names.",
+        "provider_name": "Extract only the healthcare provider's name if explicitly mentioned. If not mentioned, respond with 'Not specified'. Do not generate names.",
+        "visit_type": "Identify the type of visit (follow-up, initial, consultation, etc.) based on context. Keep to 1-3 words maximum.",
+        
+        # Chief complaint and history sections
+        "chief_complaint": "Extract the main reason for the visit in 1-2 sentences. Focus on what the patient states as their primary concern.",
+        "history_present_illness": "Summarize the patient's description of their current problem, including onset, duration, and characteristics. Be concise.",
+        "interval_history": "Extract what has happened since the last visit. Include changes in symptoms, treatments tried, or new concerns. Be brief.",
+        "current_symptoms": "List current symptoms mentioned by the patient. Use bullet points if multiple symptoms. Be concise.",
+        
+        # Review and history sections
+        "review_of_systems": "Extract any systematic review mentioned. If not performed, state 'Not performed'. Keep brief.",
+        "past_medical_history": "Extract significant past medical conditions mentioned. If none discussed, state 'Not discussed'.",
+        "medications": "List current medications mentioned. If none discussed, state 'Not discussed'.",
+        "allergies": "Extract any allergies mentioned. If none stated, use 'NKDA' or 'Not discussed'.",
+        "social_history": "Extract relevant social history (smoking, alcohol, occupation, etc.) if mentioned. Be brief.",
+        
+        # Care planning sections
+        "follow_up": "Extract follow-up instructions or next appointment plans. Be specific but concise.",
+        "medication_changes": "Identify any medication changes, additions, or discontinuations discussed. If none, state 'No changes discussed'.",
+        "patient_education": "Extract any education or instructions given to the patient. If none provided, state 'None documented'.",
+        "additional_notes": "Extract any other relevant information not covered in other sections. Keep brief."
     }
     
     base_prompt = section_prompts.get(section, f'Extract {section} information from this transcript:')
     system_message = "You are a medical professional creating clinical notes. Be concise and accurate."
     
     # Enhanced prompt that encourages reasoning
-    enhanced_prompt = f"""{base_prompt}
+    enhanced_prompt = f"""
+    You are a medical professional creating clinical notes. Be concise and accurate. 
+    
+    For each section, you will be given a transcript of a patient's visit. You will need to extract the information for the section from the transcript.
+    
+    Please generate a reasoning trace with clear makrdonw and the final output of section contexts hould be a simple text paragraph description. 
+    
+    {base_prompt}
 
 Please provide your reasoning process step by step, then give the final section content.
 
@@ -301,7 +334,6 @@ Transcript:
     try:
         # Use NeMo Guardrails if enabled and initialized
         if rails is not None:
-            print("Using NeMo Guardrails")
             messages = [{"role": "user", "content": enhanced_prompt}]
             stream = rails.stream_async(messages=messages)
         else:
@@ -327,7 +359,6 @@ Transcript:
         async for chunk in stream:
             # Handle different chunk formats for OpenAI vs NeMo Guardrails
             if rails is not None:
-                print(f"NeMo Guardrails chunk: {chunk}")
                 chunk_content = chunk  # NeMo Guardrails returns text directly
                 full_response += chunk_content
             else:
@@ -447,16 +478,23 @@ def format_transcript_with_speakers(transcript: Transcript) -> str:
     """Format transcript for LLM processing with enhanced speaker visualization."""
     
     formatted_text = []
-    speaker_roles = {}  # Track potential roles based on content
     
-    # First pass - try to identify speaker roles
-    for segment in transcript.segments:
-        text_lower = segment.text.lower()
-        if segment.speaker_tag:
-            if any(term in text_lower for term in ["my symptoms", "i feel", "i have been", "i am experiencing"]):
-                speaker_roles[segment.speaker_tag] = "Patient"
-            elif any(term in text_lower for term in ["recommend", "prescribe", "diagnosis", "examination", "assessment"]):
-                speaker_roles[segment.speaker_tag] = "Provider"
+    # Use stored speaker roles if available, otherwise fall back to keyword matching
+    if transcript.speaker_roles:
+        speaker_roles = {
+            tag: role.title() for tag, role in transcript.speaker_roles.items()
+        }
+    else:
+        speaker_roles = {}  # Track potential roles based on content
+        
+        # First pass - try to identify speaker roles
+        for segment in transcript.segments:
+            text_lower = segment.text.lower()
+            if segment.speaker_tag:
+                if any(term in text_lower for term in ["my symptoms", "i feel", "i have been", "i am experiencing"]):
+                    speaker_roles[segment.speaker_tag] = "Patient"
+                elif any(term in text_lower for term in ["recommend", "prescribe", "diagnosis", "examination", "assessment"]):
+                    speaker_roles[segment.speaker_tag] = "Provider"
     
     # Format transcript with roles
     for segment in transcript.segments:
