@@ -1,0 +1,763 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEditor, EditorContent } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import Placeholder from '@tiptap/extension-placeholder'
+import { Transcript } from '@/lib/schema'
+import AmbientScribeAPI from '@/lib/api'
+import MarkdownIt from 'markdown-it'
+import TurndownService from 'turndown'
+import { 
+  Bold, 
+  Italic, 
+  List, 
+  ListOrdered, 
+  Quote,
+  Undo,
+  Redo,
+  Search,
+  Clock,
+  ChevronDown,
+  History,
+  X,
+  Filter,
+  User,
+  Users
+} from 'lucide-react'
+
+interface NoteEditorProps {
+  value: string
+  onChange: (value: string) => void
+  transcript?: Transcript | null
+  isReadOnly?: boolean
+}
+
+export function NoteEditor({ 
+  value, 
+  onChange, 
+  transcript, 
+  isReadOnly = false 
+}: NoteEditorProps) {
+  
+  // Normalize transcript timestamps if needed
+  const normalizeTranscriptTimestamps = (transcript: Transcript) => {
+    if (!transcript?.segments || transcript.segments.length < 2) return transcript
+
+    // Check for major inconsistencies (time going backwards, huge jumps)
+    let hasIssues = false
+    for (let i = 1; i < transcript.segments.length; i++) {
+      const prev = transcript.segments[i-1]
+      const curr = transcript.segments[i]
+      
+      // Time going backwards or huge gaps (> 30 min)
+      if (curr.start < prev.start || (curr.start - prev.start) > 1800) {
+        hasIssues = true
+        console.warn(`Timestamp issue detected: ${prev.start}s -> ${curr.start}s`)
+        break
+      }
+    }
+
+    if (hasIssues) {
+      console.warn('Fixing inconsistent timestamps with text-based estimation')
+      
+      // Regenerate timestamps based on text length
+      const wordsPerSecond = 2.5
+      let currentTime = 0
+      
+      const fixedSegments = transcript.segments.map((segment) => {
+        const wordCount = segment.text.split(' ').length
+        const duration = Math.max(1.0, wordCount / wordsPerSecond)
+        
+        const fixedSegment = {
+          ...segment,
+          start: currentTime,
+          end: currentTime + duration
+        }
+        
+        currentTime += duration + 0.5 // 0.5s pause between segments
+        return fixedSegment
+      })
+
+      return {
+        ...transcript,
+        segments: fixedSegments
+      }
+    }
+
+    return transcript
+  }
+
+  const normalizedTranscript = transcript ? normalizeTranscriptTimestamps(transcript) : null
+  // Markdown converters
+  const markdownIt = useMemo(() => new MarkdownIt({
+    html: false,
+    linkify: true,
+    breaks: false,
+  }), [])
+
+  const turndown = useMemo(() => {
+    const td = new TurndownService({
+      headingStyle: 'atx',
+      codeBlockStyle: 'fenced',
+      bulletListMarker: '-',
+      emDelimiter: '*',
+      strongDelimiter: '**',
+    })
+    return td
+  }, [])
+
+  const [currentMarkdown, setCurrentMarkdown] = useState<string>(value || '')
+  const markdownToHtml = useCallback((md: string) => markdownIt.render(md || ''), [markdownIt])
+  const htmlToMarkdown = useCallback((html: string) => turndown.turndown(html || ''), [turndown])
+
+  const [suggestions, setSuggestions] = useState<string[]>([])
+  const [showSuggestions, setShowSuggestions] = useState(false)
+  const [suggestionPosition, setSuggestionPosition] = useState({ x: 0, y: 0 })
+  const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
+  const [showTimestampMenu, setShowTimestampMenu] = useState(false)
+  const [timestampMenuPosition, setTimestampMenuPosition] = useState({ x: 0, y: 0 })
+  const [showTimestampBrowser, setShowTimestampBrowser] = useState(false)
+  const [timestampFilter, setTimestampFilter] = useState('')
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      Placeholder.configure({
+        placeholder: 'Your medical note will appear here.',
+      }),
+    ],
+    // Render Markdown as HTML inside TipTap
+    content: markdownToHtml(value || ''),
+    editable: !isReadOnly,
+    onUpdate: ({ editor }) => {
+      const html = editor.getHTML()
+      const markdown = htmlToMarkdown(html)
+      if (markdown !== currentMarkdown) {
+        setCurrentMarkdown(markdown)
+        onChange(markdown)
+      }
+      
+      // Handle autocomplete suggestions
+      if (!isReadOnly) {
+        handleAutocomplete(editor)
+      }
+    },
+    editorProps: {
+      handleKeyDown: (_view, event) => {
+        // Handle autocomplete keyboard navigation
+        if (showSuggestions && suggestions.length > 0) {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault()
+            setSelectedSuggestionIndex(prev => 
+              prev < suggestions.length - 1 ? prev + 1 : 0
+            )
+            return true
+          }
+          
+          if (event.key === 'ArrowUp') {
+            event.preventDefault()
+            setSelectedSuggestionIndex(prev => 
+              prev > 0 ? prev - 1 : suggestions.length - 1
+            )
+            return true
+          }
+          
+          if (event.key === 'Enter' || event.key === 'Tab') {
+            event.preventDefault()
+            applySuggestion(suggestions[selectedSuggestionIndex])
+            return true
+          }
+          
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            setShowSuggestions(false)
+            return true
+          }
+        }
+        
+        return false
+      }
+    }
+  })
+
+  // Update editor content when value changes externally
+  useEffect(() => {
+    if (!editor) return
+    // Only update if incoming Markdown differs from what we're tracking
+    if (value !== currentMarkdown) {
+      setCurrentMarkdown(value || '')
+      editor.commands.setContent(markdownToHtml(value || ''), false)
+    }
+  }, [value, editor, markdownToHtml, currentMarkdown])
+
+  // Close menus when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Element
+      
+      // Don't close if clicking on the editor content, toolbar, or timestamp-related elements
+      if (target.closest('.ProseMirror') || 
+          target.closest('.timestamp-menu') || 
+          target.closest('.timestamp-button') || 
+          target.closest('.timestamp-browser') ||
+          target.closest('[data-timestamp-area]')) {
+        return
+      }
+      
+      setShowTimestampMenu(false)
+      setShowTimestampBrowser(false)
+    }
+
+    if (showTimestampMenu || showTimestampBrowser) {
+      document.addEventListener('mousedown', handleClickOutside)
+      return () => document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [showTimestampMenu, showTimestampBrowser])
+
+  const handleAutocomplete = useCallback(async (editor: any) => {
+    const { from } = editor.state.selection
+    const textBefore = editor.state.doc.textBetween(Math.max(0, from - 20), from, ' ')
+    const words = textBefore.split(' ')
+    const currentWord = words[words.length - 1]
+
+    if (currentWord && currentWord.length >= 2) {
+      try {
+        const response = await AmbientScribeAPI.getSuggestions(
+          currentWord,
+          normalizedTranscript?.id,
+          textBefore
+        )
+        
+        if (response.suggestions.length > 0) {
+          setSuggestions(response.suggestions)
+          setSelectedSuggestionIndex(0) // Reset selection to first item
+          setShowSuggestions(true)
+          
+          // Position suggestions near cursor with better viewport boundary checking
+          const coords = editor.view.coordsAtPos(from)
+          const suggestionWidth = 300
+          const suggestionHeight = Math.min(200, response.suggestions.length * 32 + 60) // More accurate height
+          
+          let x = coords.left
+          let y = coords.bottom + 5
+          
+          // Get viewport dimensions with some padding
+          const viewportWidth = window.innerWidth - 20
+          const viewportHeight = window.innerHeight - 20
+          
+          // Adjust horizontal position if too close to right edge
+          if (x + suggestionWidth > viewportWidth) {
+            x = Math.max(10, viewportWidth - suggestionWidth)
+          }
+          
+          // Adjust vertical position if too close to bottom edge
+          if (y + suggestionHeight > viewportHeight) {
+            // Try positioning above cursor
+            const aboveY = coords.top - suggestionHeight - 5
+            if (aboveY >= 10) {
+              y = aboveY
+            } else {
+              // If it doesn't fit above either, position at the best available spot
+              y = Math.max(10, Math.min(viewportHeight - suggestionHeight, y))
+            }
+          }
+          
+          setSuggestionPosition({ x, y })
+        } else {
+          setShowSuggestions(false)
+        }
+      } catch (error) {
+        console.error('Failed to get suggestions:', error)
+        setShowSuggestions(false)
+      }
+    } else {
+      setShowSuggestions(false)
+    }
+  }, [normalizedTranscript?.id])
+
+  const applySuggestion = (suggestion: string) => {
+    if (!editor) return
+    
+    const { from } = editor.state.selection
+    const textBefore = editor.state.doc.textBetween(Math.max(0, from - 20), from, ' ')
+    const words = textBefore.split(' ')
+    const currentWord = words[words.length - 1]
+    
+    // Replace the current word with the suggestion
+    const replaceFrom = from - currentWord.length
+    editor.chain()
+      .focus()
+      .deleteRange({ from: replaceFrom, to: from })
+      .insertContent(suggestion + ' ')
+      .run()
+    
+    setShowSuggestions(false)
+  }
+
+  const formatTimestamp = (seconds: number) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return '00:00'
+    
+    // Validate and convert if timestamp seems to be in wrong units
+    let normalizedSeconds = seconds
+    
+    // More aggressive detection: if > 3600 seconds (1 hour), it's probably wrong for typical conversations
+    if (seconds > 3600) { 
+      console.warn(`Large timestamp detected: ${seconds}s, attempting conversion`)
+      
+      // Try different conversion factors
+      const candidates = [
+        { factor: 1000, name: 'milliseconds' },
+        { factor: 1000000, name: 'microseconds' },
+        { factor: 1000000000, name: 'nanoseconds' },
+        { factor: 60, name: 'minutes to seconds' } // Sometimes timestamps are in minutes
+      ]
+      
+      for (const { factor, name } of candidates) {
+        const converted = seconds / factor
+        if (converted >= 0 && converted <= 3600) { // Reasonable range: 0 to 1 hour
+          normalizedSeconds = converted
+          console.warn(`Converted from ${name}: ${normalizedSeconds}s`)
+          break
+        }
+      }
+      
+      // If still unreasonable, estimate based on position in sequence
+      if (normalizedSeconds > 3600) {
+        console.error(`Could not normalize large timestamp: ${seconds}s, using fallback`)
+        return '??:??'
+      }
+    }
+    
+    // Ensure we're working with a valid number
+    const safeSeconds = Math.max(0, normalizedSeconds)
+    const minutes = Math.floor(safeSeconds / 60)
+    const remainingSeconds = Math.floor(safeSeconds % 60)
+    
+    // Always return MM:SS format, never just seconds
+    return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`
+  }
+
+  const insertTimecode = (timestamp: number, context?: string) => {
+    if (!editor) return
+    
+    const timecode = formatTimestamp(timestamp)
+    
+    let insertText = `**[${timecode}]**`
+    if (context) {
+      insertText = `**[${timecode}]** *(${context.slice(0, 50)}${context.length > 50 ? '...' : ''})*`
+    }
+    
+    editor.chain()
+      .focus()
+      .insertContent(insertText + ' ')
+      .run()
+    
+    setShowTimestampMenu(false)
+  }
+
+  const openTimestampMenu = (event: React.MouseEvent) => {
+    if (!editor) return
+    
+    const coords = { x: event.clientX, y: event.clientY }
+    setTimestampMenuPosition(coords)
+    setShowTimestampMenu(true)
+  }
+
+  if (!editor) {
+    return <div className="animate-pulse bg-gray-100 h-64 rounded" />
+  }
+
+  return (
+    <div className="relative h-full flex flex-col">
+      {/* Toolbar */}
+      {!isReadOnly && (
+        <div className="flex items-center space-x-1 p-2 border-b border-gray-200 bg-gray-50">
+          <div className="flex items-center space-x-1">
+            <button
+              onClick={() => editor.chain().focus().toggleBold().run()}
+              className={`p-2 rounded hover:bg-gray-200 ${
+                editor.isActive('bold') ? 'bg-gray-300' : ''
+              }`}
+              title="Bold"
+            >
+              <Bold className="h-4 w-4" />
+            </button>
+            
+            <button
+              onClick={() => editor.chain().focus().toggleItalic().run()}
+              className={`p-2 rounded hover:bg-gray-200 ${
+                editor.isActive('italic') ? 'bg-gray-300' : ''
+              }`}
+              title="Italic"
+            >
+              <Italic className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="w-px h-6 bg-gray-300" />
+
+          <div className="flex items-center space-x-1">
+            <button
+              onClick={() => editor.chain().focus().toggleBulletList().run()}
+              className={`p-2 rounded hover:bg-gray-200 ${
+                editor.isActive('bulletList') ? 'bg-gray-300' : ''
+              }`}
+              title="Bullet List"
+            >
+              <List className="h-4 w-4" />
+            </button>
+            
+            <button
+              onClick={() => editor.chain().focus().toggleOrderedList().run()}
+              className={`p-2 rounded hover:bg-gray-200 ${
+                editor.isActive('orderedList') ? 'bg-gray-300' : ''
+              }`}
+              title="Ordered List"
+            >
+              <ListOrdered className="h-4 w-4" />
+            </button>
+            
+            <button
+              onClick={() => editor.chain().focus().toggleBlockquote().run()}
+              className={`p-2 rounded hover:bg-gray-200 ${
+                editor.isActive('blockquote') ? 'bg-gray-300' : ''
+              }`}
+              title="Quote"
+            >
+              <Quote className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="w-px h-6 bg-gray-300" />
+
+          <div className="flex items-center space-x-1">
+            <button
+              onClick={() => editor.chain().focus().undo().run()}
+              disabled={!editor.can().undo()}
+              className="p-2 rounded hover:bg-gray-200 disabled:opacity-50"
+              title="Undo"
+            >
+              <Undo className="h-4 w-4" />
+            </button>
+            
+            <button
+              onClick={() => editor.chain().focus().redo().run()}
+              disabled={!editor.can().redo()}
+              className="p-2 rounded hover:bg-gray-200 disabled:opacity-50"
+              title="Redo"
+            >
+              <Redo className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Timestamp Menu */}
+          {normalizedTranscript && normalizedTranscript.segments.length > 0 && (
+            <>
+              <div className="w-px h-6 bg-gray-300" />
+              <div className="relative">
+                <button
+                  onClick={openTimestampMenu}
+                  className="timestamp-button p-2 rounded hover:bg-gray-200 flex items-center space-x-1"
+                  title="Insert Timestamp Reference"
+                >
+                  <Clock className="h-4 w-4" />
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+              </div>
+            </>
+          )}
+
+          <div className="flex-1" />
+
+          {/* Word count */}
+          <div className="text-xs text-gray-500">
+            {editor.storage.characterCount?.words() || 0} words
+          </div>
+        </div>
+      )}
+
+      {/* Editor Content */}
+      <div 
+        className="relative flex-1 overflow-y-scroll" 
+        style={{ 
+          minHeight: 0,
+          maxHeight: '100%',
+          height: '100%'
+        }}
+      >
+        <div className="relative min-h-full">
+          <EditorContent 
+            editor={editor} 
+            className="prose prose-sm max-w-none p-4 focus:outline-none relative z-10"
+          />
+          
+          {/* Loading overlay - positioned to cover the entire scrollable editor area */}
+          {isReadOnly && (
+            <div 
+              className="absolute inset-0 bg-gray-50 bg-opacity-75 z-40"
+              style={{ 
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                minHeight: '100%'
+              }}
+            >
+              <div className="sticky top-1/2 flex items-center justify-center">
+                <div className="flex items-center space-x-2 text-gray-600">
+                  <div className="spinner h-4 w-4 border-2" />
+                  <span className="text-sm">Generating note...</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Timestamp Menu */}
+      {showTimestampMenu && normalizedTranscript && normalizedTranscript.segments.length > 0 && (
+        <div 
+          className="timestamp-menu absolute z-50 bg-white border border-gray-200 rounded-lg shadow-lg max-w-md"
+          style={{
+            left: Math.min(timestampMenuPosition.x, window.innerWidth - 400),
+            top: timestampMenuPosition.y + 10,
+          }}
+        >
+          <div className="p-3">
+            <div className="text-xs text-gray-500 mb-3 flex items-center space-x-1">
+              <Clock className="h-3 w-3" />
+              <span>Insert Timestamp Reference</span>
+            </div>
+            
+            <div className="max-h-64 overflow-y-auto space-y-1">
+              {normalizedTranscript.segments.map((segment, index) => {
+                const timecode = formatTimestamp(segment.start)
+                
+                return (
+                  <button
+                    key={index}
+                    onClick={() => insertTimecode(segment.start, segment.text)}
+                    className="w-full text-left p-2 text-sm hover:bg-gray-100 rounded border-b border-gray-100 last:border-b-0"
+                  >
+                    <div className="flex items-start space-x-2">
+                      <span className="text-blue-600 font-mono text-xs min-w-fit bg-blue-50 px-1 py-0.5 rounded">
+                        {timecode}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs text-gray-500 mb-1">
+                          {(() => {
+                            if (!segment.speaker_tag) return 'Speaker 0'
+                            if (normalizedTranscript?.speaker_roles?.[segment.speaker_tag]) {
+                              const role = normalizedTranscript.speaker_roles[segment.speaker_tag]
+                              return role === 'patient' ? 'Patient' : role === 'provider' ? 'Provider' : `Speaker ${segment.speaker_tag}`
+                            }
+                            return segment.speaker_tag === 1 ? 'Patient' : segment.speaker_tag === 2 ? 'Provider' : `Speaker ${segment.speaker_tag}`
+                          })()}
+                        </div>
+                        <div className="text-gray-800 truncate">
+                          {segment.text.slice(0, 80)}{segment.text.length > 80 ? '...' : ''}
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+            
+            <div className="mt-3 pt-2 border-t border-gray-100">
+              <div className="text-xs text-gray-400">
+                Click any segment to insert its timestamp as a reference
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Autocomplete Suggestions */}
+      {showSuggestions && suggestions.length > 0 && (
+        <div 
+          className="fixed z-50 bg-white border border-gray-200 rounded-lg shadow-lg"
+          style={{
+            left: suggestionPosition.x,
+            top: suggestionPosition.y,
+            width: '300px',
+            maxHeight: '200px',
+            overflow: 'auto'
+          }}
+        >
+          <div className="p-2">
+            <div className="text-xs text-gray-500 mb-2">
+              <div className="flex items-center space-x-1 mb-1">
+                <Search className="h-3 w-3" />
+                <span>Suggestions</span>
+              </div>
+              <div className="text-xs text-gray-400">
+                ↑↓ navigate • Enter/Tab select • Esc close
+              </div>
+            </div>
+            
+            {suggestions.slice(0, 5).map((suggestion, index) => (
+              <button
+                key={index}
+                onClick={() => applySuggestion(suggestion)}
+                className={`w-full text-left px-2 py-1 text-sm rounded transition-colors ${
+                  index === selectedSuggestionIndex 
+                    ? 'bg-blue-100 text-blue-900' 
+                    : 'hover:bg-gray-100'
+                }`}
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Enhanced Timestamp Browser */}
+      {normalizedTranscript && normalizedTranscript.segments.length > 0 && !isReadOnly && (
+        <div className="border-t border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50" data-timestamp-area>
+          {/* Header with controls */}
+          <div className="flex items-center justify-between p-3 border-b border-blue-100">
+            <div className="flex items-center space-x-2">
+              <History className="h-4 w-4 text-blue-600" />
+              <span className="text-sm font-medium text-blue-900">Timestamp References</span>
+              <span className="text-xs text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full">
+                {normalizedTranscript.segments.length} segments
+              </span>
+            </div>
+            
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={() => setShowTimestampBrowser(!showTimestampBrowser)}
+                className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-md hover:bg-blue-700 transition-colors flex items-center space-x-1"
+              >
+                {showTimestampBrowser ? (
+                  <>
+                    <X className="h-3 w-3" />
+                    <span>Close</span>
+                  </>
+                ) : (
+                  <>
+                    <History className="h-3 w-3" />
+                    <span>Open Browser</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+
+
+          {/* Full browser (expandable) */}
+          {showTimestampBrowser && (
+            <div className="timestamp-browser">
+              {/* Search and filter controls */}
+              <div className="p-3 bg-white border-b border-blue-100">
+                <div className="flex items-center space-x-3">
+                  <div className="flex-1 relative">
+                    <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <input
+                      type="text"
+                      placeholder="Search transcript content..."
+                      value={timestampFilter}
+                      onChange={(e) => setTimestampFilter(e.target.value)}
+                      className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                    />
+                  </div>
+                  <div className="text-xs text-gray-500">
+                    {timestampFilter ? 
+                      `${normalizedTranscript.segments.filter(seg => 
+                        seg.text.toLowerCase().includes(timestampFilter.toLowerCase())
+                      ).length} matches` : 
+                      'All segments'
+                    }
+                  </div>
+                </div>
+              </div>
+
+              {/* Scrollable segment list */}
+              <div className="max-h-80 overflow-y-auto bg-white">
+                <div className="p-2 space-y-1">
+                  {normalizedTranscript.segments
+                    .filter(segment => 
+                      !timestampFilter || 
+                      segment.text.toLowerCase().includes(timestampFilter.toLowerCase())
+                    )
+                    .map((segment, index) => {
+                      const getSpeakerLabel = (speakerTag?: number) => {
+                        if (!speakerTag) return 'Speaker 0'
+                        if (normalizedTranscript?.speaker_roles?.[speakerTag]) {
+                          const role = normalizedTranscript.speaker_roles[speakerTag]
+                          return role === 'patient' ? 'Patient' : role === 'provider' ? 'Provider' : `Speaker ${speakerTag}`
+                        }
+                        return speakerTag === 1 ? 'Patient' : speakerTag === 2 ? 'Provider' : `Speaker ${speakerTag}`
+                      }
+                      const speakerLabel = getSpeakerLabel(segment.speaker_tag)
+                      const SpeakerIcon = speakerLabel === 'Patient' ? User : speakerLabel === 'Provider' ? Users : User
+                      
+                      return (
+                        <button
+                          key={index}
+                          onClick={() => insertTimecode(segment.start, segment.text)}
+                          className="w-full text-left p-3 hover:bg-blue-50 rounded-lg border border-transparent hover:border-blue-200 transition-all group"
+                        >
+                          <div className="flex items-start space-x-3">
+                            {/* Timestamp */}
+                            <div className="flex-shrink-0">
+                              <div className="bg-blue-600 text-white px-2 py-1 rounded-md font-mono text-xs font-semibold">
+                                {formatTimestamp(segment.start)}
+                              </div>
+                            </div>
+                            
+                            {/* Speaker info */}
+                            <div className="flex-shrink-0 flex items-center space-x-1">
+                              <SpeakerIcon className="h-4 w-4 text-gray-400 group-hover:text-blue-500" />
+                              <span className="text-xs font-medium text-gray-600 group-hover:text-blue-700">
+                                {speakerLabel}
+                              </span>
+                            </div>
+                            
+                            {/* Text content */}
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm text-gray-800 group-hover:text-gray-900 line-clamp-2">
+                                {segment.text}
+                              </p>
+                            </div>
+                            
+                            {/* Insert indicator */}
+                            <div className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <div className="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-medium">
+                                Insert
+                              </div>
+                            </div>
+                          </div>
+                        </button>
+                      )
+                    })}
+                </div>
+                
+                {timestampFilter && normalizedTranscript.segments.filter(seg => 
+                  seg.text.toLowerCase().includes(timestampFilter.toLowerCase())
+                ).length === 0 && (
+                  <div className="p-6 text-center text-gray-500">
+                    <Search className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+                    <p className="text-sm">No segments match your search</p>
+                    <p className="text-xs text-gray-400">Try different keywords</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Footer with helpful info */}
+              <div className="p-3 bg-gray-50 border-t border-gray-200">
+                <div className="text-xs text-gray-600 flex items-center justify-between">
+                  <span>💡 Click any segment to insert timestamp with context</span>
+                  <span>Total duration: {formatTimestamp(normalizedTranscript.segments[normalizedTranscript.segments.length - 1]?.end || 0)}</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

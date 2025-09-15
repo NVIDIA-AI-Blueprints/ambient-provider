@@ -1,0 +1,51 @@
+[project]
+name = "ambient-scribe-api"
+version = "0.1.0"
+description = "Ambient Scribe API - FastAPI backend for medical transcription and note generation"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.104.0",
+    "uvicorn[standard]>=0.24.0",
+    "python-multipart>=0.0.6",
+    "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "jinja2>=3.1.0",
+    "aiofiles>=23.0.0",
+    "python-dotenv>=1.0.0",
+    "httpx>=0.25.0",
+    "openai>=1.0.0",
+    "nvidia-riva-client>=2.19.0",
+    "librosa>=0.10.0",
+    "soundfile>=0.12.0",
+    "numpy>=1.24.0",
+    "nemoguardrails>=0.9.0",
+    "langchain-nvidia-ai-endpoints>=0.3.16",
+]
+
+[tool.setuptools]
+packages = ["ambient_scribe"]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "black>=23.0.0",
+    "isort>=5.12.0",
+    "ruff>=0.1.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.black]
+line-length = 88
+target-version = ['py311']
+
+[tool.isort]
+profile = "black"
+line_length = 88
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
