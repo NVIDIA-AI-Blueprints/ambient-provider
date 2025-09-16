@@ -1,5 +1,27 @@
 ![image](./images/ambientprovider.png)
 
+## Table of Contents
+
+- [Ambient Provider](#ambient-provider)
+  - [Summary](#summary)
+  - [Key Capabilities](#key-capabilities)
+  - [System Architecture](#system-architecture)
+- [Getting Started](#getting-started)
+  - [Prerequisites at a Glance](#prerequisites-at-a-glance)
+  - [NGC Account](#ngc-account)
+  - [HW Requirements](#hw-requirements)
+  - [NVIDIA Riva Setup](#nvidia-riva-setup)
+  - [Dataset Download](#dataset-download)
+  - [Installation](#installation)
+- [Using the Platform](#using-the-platform)
+    - [Basic workflow](#basic-workflow)
+    - [Advanced Features](#advanced-features)
+- [Production Deployment](#production-deployment)
+- [Best Practices](#best-practices)
+- [Troubleshooting](#troubleshooting)
+- [Conclusion](#conclusion)
+
+
 # Ambient Provider
 
 ## Summary
@@ -92,42 +114,180 @@ NVIDIA Riva is required for speech recognition and diarization. Here's a quick s
     680759c6ffad   nvcr.io/nvidia/riva/riva-speech:2.19.0                       "/opt/nvidia/nvidia_…"   3 hours ago   Up 3 hours                 0.0.0.0:50000->50000/tcp, :::50000->50000/tcp, 0.0.0.0:50051->50051/tcp, :::50051->50051/tcp, 0.0.0.0:32773->8000/tcp, :::32773->8000/tcp, 0.0.0.0:32772->8001/tcp, :::32772->8001/tcp, 0.0.0.0:32771->8002/tcp, :::32771->8002/tcp   riva-speech
     ```
 
-## Create python virtual environment
-There are multiple environment management frameworks, this work uses [Anaconda](https://www.anaconda.com) and Python version 3.13. Assuming an Ununtu Install:
-
-```
-wget https://repo.anaconda.com/archive/Anaconda3-2024.10-1-Linux-x86_64.sh
-chmod +x Anaconda3-2024.10-1-Linux-x86_64.sh
-bash Anaconda3-2024.10-1-Linux-x86_64.sh
-
-conda create --name myenv python=3.13
-
-```
-
-## Install python libraries/dependencies
-The [requirements.txt](./requirements.txt) should have all the necessary libraries to run this workflow. Once installed and the virtual environment is activated:
-
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;```pip install -r requirements.txt```
-
-
-
-
 ## Dataset download
-The dataset example used in this workflow can be obtained from [Hugging Face](https://huggingface.co/datasets/yfyeung/medical) and consists of simulated patient-physician interactions. If running the application (ui_app.py), download the mp3 audio files to your local workstation. If exploring the [Jupyter notebook](./transcribe_audio_and_generate_note.ipynb), download the dataset into a sub-directory called "dataset".
+The dataset example used in this workflow can be obtained from [Hugging Face](https://huggingface.co/datasets/yfyeung/medical) and consists of simulated patient-physician interactions. If running the application (ui_app.py), download the mp3 audio files to your local workstation. If exploring the [Jupyter notebook](./transcribe_audio_and_generate_note.ipynb), download the dataset into a sub-directory called "dataset" that is parallel in scope to the ambient-scribe directory.
 
-# Jupyter Notebook Exploration
-Use the jupyter notebook to develop an understanding of the sample transcription workflow.
+## Installation
+1. **Clone the repository**:
+   ```bash
+   git clone <repository-url>
+   cd ambientprovider/ambient-scribe
+   ```
 
-# Start Application
+2. **Bootstrap the environment**:
+   ```bash
+   make bootstrap
+   ```
+   This command:
+   - Creates necessary directories
+   - Sets up environment files
+   - Validates dependencies
 
-To start the application, ensure you're in the virtual environment and then:
+3. **Configure environment variables**:
+   ```bash
+   # Edit the API configuration
+   nano apps/api/.env
+   ```
+   
+   Required settings:
+   ```bash
+   # NVIDIA API Configuration (Required)
+   NVIDIA_API_KEY=your_nvidia_api_key_here
+   RIVA_URI=your-riva-server:50051
+   
+   # Application Settings
+   MAX_FILE_SIZE=100000000    # 100MB max file size
+   MAX_CONCURRENT_TRANSCRIPTIONS=3
+   ```
 
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;```python ui_app.py```
+4. **Start the development environment**:
+   ```bash
+   make dev
+   ```
 
-# The Application UI
-Once the application is started, navigate your browser to http://your-machine-ip:7866, the UI should look something like this:
+5. **Access the applications**:
+   - **UI**: http://localhost:5173
+   - **API Documentation**: http://localhost:8000/api/docs
+   - **Health Check**: http://localhost:8000/api/health
 
-![image](./ambient_provider_ui.png)
+# Using the Platform
+Add UI Image
 
-Select an MP3 from the downloaded dataset, or your own MP3. Click Transcribe (can also listen to the audio). Once the transcript is complete, Click Summarize Visit to obtain a summary of the visit.
+## Basic Workflow
 
+1. **Upload Audio File**:
+   - Drag and drop an audio file (MP3, WAV, M4A, FLAC)
+   - Supported formats are automatically validated
+   - Maximum file size: 100MB (configurable)
+
+2. **Transcription Process**:
+   - Audio is converted to 16kHz mono WAV format
+   - NVIDIA Riva processes with speaker diarization
+   - Transcript segments are created with timestamps and speaker tags
+
+3. **Select Note Template**:
+   - Choose from available templates:
+     - **SOAP Default**: Standard Subjective, Objective, Assessment, Plan format
+     - **Progress Note**: For follow-up visits
+     - **Custom templates**: Created by your organization
+
+4. **Generate Medical Note**:
+   - AI processes the transcript using the selected template
+   - Real-time progress is shown with processing traces
+   - Note sections are generated and displayed incrementally
+
+5. **Edit and Refine**:
+   - Use the rich text editor to modify content
+   - Citations automatically link note content to transcript segments
+   - Autocomplete suggests content from the transcript
+
+6. **Export and Save**:
+   - Copy note to clipboard
+   - Save for future reference
+   - Export in various formats
+
+## Advanced Features
+
+### Template Customization
+
+Create custom templates by adding Jinja2 files to the `templates/` directory:
+
+```jinja2
+{# 
+Template: Custom Cardiology Note
+Description: Specialized template for cardiac consultations
+Sections: chief_complaint, history, examination, assessment, plan
+#}
+
+# Cardiology Consultation
+
+## Chief Complaint
+{{ chief_complaint or "No chief complaint documented" }}
+
+## History of Present Illness
+{{ history or "No history documented" }}
+
+## Physical Examination
+### Cardiovascular
+{{ cardiovascular or "No cardiac examination findings" }}
+
+## Assessment
+{{ assessment or "No assessment provided" }}
+
+## Plan
+{{ plan or "No treatment plan documented" }}
+```
+
+
+# Production Deployment
+
+## Production Setup
+
+1. **Build production images**:
+   ```bash
+   make build
+   ```
+
+2. **Start production services**:
+   ```bash
+   make up
+   ```
+
+# Troubleshooting
+## Common Issues
+
+**Transcription fails with "Riva connection error"**:
+- Verify Riva server is running: `docker ps | grep riva`
+- Check network connectivity to Riva server
+- Ensure RIVA_URI is correctly configured
+
+**Note generation times out**:
+- Check NVIDIA API key validity
+- Verify network connectivity to NVIDIA API
+- Consider shorter audio files or chunking
+
+**Frontend not loading**:
+- Ensure all services are running: `make health`
+- Check browser console for errors
+- Verify port 5173 is accessible
+
+**Audio upload fails**:
+- Check file format is supported
+- Verify file size is under limit
+- Ensure sufficient disk space
+
+## Debug Commands
+
+```bash
+# Check service status
+make health
+
+# View real-time logs
+make logs
+
+# Access API container for debugging
+make shell-api
+
+# Access UI container for debugging  
+make shell-ui
+
+# Clean and restart everything
+make clean && make dev
+```
+
+
+# Conclusion
+
+Ambient Scribe provides a complete solution for converting medical conversations into structured clinical documentation. The platform combines the power of NVIDIA's speech recognition technology with advanced AI reasoning to create accurate, professional medical notes.
+
+The modular architecture allows for easy customization and extension, while the Docker-based deployment ensures consistent behavior across different environments. Whether you're processing a single consultation or building a larger healthcare documentation workflow, Ambient Scribe provides the tools and flexibility you need.
