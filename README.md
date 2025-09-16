@@ -66,7 +66,7 @@ Once your NGC credentials and Cloud account is setup, obtain the NVIDIA_API_KEY 
 
 ## HW Requirements
 1. **Hardware Requirements**:
-   - NVIDIA GPU with 16GB+ VRAM (for NVIDIA Riva ie: NVIDIA RTX, T4, L4))
+   - NVIDIA GPU with 16GB+ VRAM (for NVIDIA Riva ie: NVIDIA RTX, T4, L4)
 
 2. **Software Requirements**:
    - Docker & Docker Compose v2.0+
@@ -161,7 +161,7 @@ The dataset example used in this workflow can be obtained from [Hugging Face](ht
    - **Health Check**: http://localhost:8000/api/health
 
 # Using the Platform
-Add UI Image
+![ambientprovider UI](images/ambient_provider_ui.png)
 
 ## Basic Workflow
 
