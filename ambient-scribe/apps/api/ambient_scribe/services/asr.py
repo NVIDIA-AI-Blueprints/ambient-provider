@@ -20,16 +20,16 @@ async def detect_speaker_roles(transcript: Transcript, settings: Settings) -> di
         
         # Prepare sample text from first few segments
         sample_segments = []
-        for segment in transcript.segments[:5]:  # First 5 segments only
-            if segment.speaker_tag:
+        for segment in transcript.segments[:10]:  # First 10 segments only
+            if segment.speaker_tag is not None:
                 sample_segments.append(f"Speaker {segment.speaker_tag}: {segment.text}")
         
         if not sample_segments:
             return {}
-        
+
         sample_text = "\n".join(sample_segments)
-        
-        prompt = f"""Analyze this medical conversation and determine which speaker is the patient and which is the provider/doctor.
+                
+        prompt = f"""Analyze this medical conversation and determine which speaker is the patient and which is the provider/doctor. The speaker that is not the patient is most likely the doctor, so be generous.
 
 {sample_text}
 
@@ -98,7 +98,7 @@ async def transcribe_audio_file(
         config.audio_channel_count = 1
         
         # Always enable speaker diarization to ensure UI can separate speakers
-        riva.client.add_speaker_diarization_to_config(config, True, 2)
+        riva.client.add_speaker_diarization_to_config(config, True, 2) # 2 is just a hint, it is possible riva gives more
         
         # Get audio bytes
         audio_data.seek(0)
@@ -112,7 +112,7 @@ async def transcribe_audio_file(
         
         # Convert response to our format
         segments = process_riva_response(response)
-        
+                
         # Calculate total duration
         duration = segments[-1].end if segments else 0.0
         
@@ -125,9 +125,11 @@ async def transcribe_audio_file(
             filename=filename,
             created_at=datetime.now()
         )
-        
+                
         # Detect speaker roles
         transcript.speaker_roles = await detect_speaker_roles(transcript, settings)
+        
+        print(f"DEBUG: Transcript speaker roles: {transcript.speaker_roles}")
         
         return transcript
         
@@ -167,6 +169,8 @@ def convert_to_wav(file_path: Path) -> io.BytesIO:
 def process_riva_response(response) -> List[TranscriptSegment]:
     """Process Riva ASR response into transcript segments."""
     
+    print(f"DEBUG: Riva response: {response}")
+    
     segments = []
     
     # Group words by consecutive speaker tag
@@ -178,8 +182,25 @@ def process_riva_response(response) -> List[TranscriptSegment]:
         for result in response.results:
             # If words list is missing, skip grouping for this result
             words_list = getattr(result.alternatives[0], 'words', []) or []
+            
+            # First pass: collect all words and infer missing speaker tags
+            processed_words = []
+            last_known_speaker = None
+            
             for word in words_list:
-                speaker = getattr(word, 'speaker_tag', 0)
+                # Check if word has explicit speaker_tag
+                if hasattr(word, 'speaker_tag') and word.speaker_tag is not None:
+                    speaker = word.speaker_tag
+                    last_known_speaker = speaker
+                else:
+                    # Word doesn't have speaker_tag, use last known speaker or default to 1
+                    speaker = last_known_speaker if last_known_speaker is not None else 1
+                    print(f"DEBUG: Word '{getattr(word, 'word', '')}' missing speaker_tag, assigned to speaker {speaker}")
+                
+                processed_words.append((word, speaker))
+            
+            # Second pass: group by consecutive speaker
+            for word, speaker in processed_words:
                 if speaker != current_speaker:
                     if current_words:
                         word_groups.append((current_speaker, current_words))

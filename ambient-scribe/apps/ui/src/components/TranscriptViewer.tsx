@@ -103,23 +103,22 @@ export function TranscriptViewer({ transcript, isLoading, onSeekToTime }: Transc
   }
 
   const getSpeakerLabel = (speakerTag?: number) => {
-    if (!speakerTag || speakerTag === 0) return 'Speaker'
-    
     // Use stored speaker roles if available
-    if (transcript?.speaker_roles && transcript.speaker_roles[speakerTag]) {
+    if (transcript?.speaker_roles && speakerTag !== undefined && transcript.speaker_roles[speakerTag]) {
       const role = transcript.speaker_roles[speakerTag]
       return role === 'patient' ? 'Patient' : role === 'provider' ? 'Provider' : `Speaker ${speakerTag}`
     }
     
     // Fallback to original hardcoded logic
-    if (speakerTag === 2) return 'Provider'
+    if (speakerTag === 0) return 'Provider'
     if (speakerTag === 1) return 'Patient'
-    return `Speaker ${speakerTag}`
+    if (speakerTag !== undefined) return `Speaker ${speakerTag}`
+    return 'Speaker'
   }
 
   const getSpeakerClasses = (speakerTag?: number) => {
     switch (speakerTag) {
-      case 1:
+      case 0:
         return {
           text: 'text-blue-700',
           icon: 'text-blue-600',
@@ -127,7 +126,7 @@ export function TranscriptViewer({ transcript, isLoading, onSeekToTime }: Transc
           border: 'border-blue-200',
           ring: 'ring-blue-300',
         }
-      case 2:
+      case 1:
         return {
           text: 'text-green-700',
           icon: 'text-green-600',
@@ -135,7 +134,7 @@ export function TranscriptViewer({ transcript, isLoading, onSeekToTime }: Transc
           border: 'border-green-200',
           ring: 'ring-green-300',
         }
-      case 3:
+      case 2:
         return {
           text: 'text-purple-700',
           icon: 'text-purple-600',
