@@ -15,18 +15,17 @@ class Settings(BaseSettings):
     
     # NVIDIA/OpenAI API
     nvidia_api_key: str = ""
-    openai_api_key: str = ""
     openai_base_url: str = "https://integrate.api.nvidia.com/v1"
     llm_model: str = "nvidia/llama-3.3-nemotron-super-49b-v1"
     
     # Riva ASR Configuration
     riva_uri: str = "10.176.221.180:50051"
-    riva_model: str = "parakeet-1.1b-en-US-asr-offline-silero-vad-asr-bls-ensemble"
+    riva_model: str = "parakeet-1.1b-en-US-asr-offline-silero-vad-sortformer"
     riva_language: str = "en-US"
     enable_speaker_diarization: bool = True
     
     # Storage
-    storage_backend: str = "local"  # "local" or "s3"
+    storage_backend: str = "local"  # "local"
     upload_dir: str = "./uploads"
     max_file_size: int = 100 * 1024 * 1024  # 100MB
     
