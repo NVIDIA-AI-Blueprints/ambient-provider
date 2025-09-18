@@ -204,7 +204,6 @@ Copy `.env.example` to `.env` and configure:
 ```bash
 # API Keys (Required)
 NVIDIA_API_KEY=your_nvidia_api_key_here
-OPENAI_API_KEY=your_openai_api_key_here
 
 # NVIDIA Riva (Required for ASR)
 RIVA_URI=localhost:50051
