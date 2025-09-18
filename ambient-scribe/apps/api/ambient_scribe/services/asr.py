@@ -98,13 +98,7 @@ async def transcribe_audio_file(
         config.audio_channel_count = 1
         
         # Always enable speaker diarization to ensure UI can separate speakers
-        # Use a reasonable max speakers default (can still be overridden via Riva service behavior)
-        # TODO: Make max speakers in conversation configureable
-        riva.client.asr.add_speaker_diarization_to_config(
-            config,
-            diarization_enable=True,
-            diarization_max_speakers=2,
-        )
+        riva.client.add_speaker_diarization_to_config(config, True, 2)
         
         # Get audio bytes
         audio_data.seek(0)
