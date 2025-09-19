@@ -14,7 +14,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "apps" / "api"))
 def create_default_templates():
     """Create default template files if they don't exist."""
     
-    templates_dir = PROJECT_ROOT / "templates"
+    templates_dir = PROJECT_ROOT / "apps" / "api" / "templates"
     templates_dir.mkdir(exist_ok=True)
     
     templates = {
@@ -150,10 +150,10 @@ def create_default_templates():
         if not template_path.exists():
             with open(template_path, 'w') as f:
                 f.write(content)
-            print(f"✅ Created template: {filename}")
+            print(f"Created template: {filename}")
             created_count += 1
         else:
-            print(f"⏭️  Template already exists: {filename}")
+            print(f"Template already exists: {filename}")
     
     return created_count
 
@@ -200,13 +200,13 @@ def create_sample_data():
     if not sample_file.exists():
         with open(sample_file, 'w') as f:
             json.dump(sample_transcript, f, indent=2)
-        print(f"✅ Created sample transcript: {sample_file}")
+        print(f"Created sample transcript: {sample_file}")
     else:
-        print(f"⏭️  Sample transcript already exists")
+        print(f"Sample transcript already exists")
 
 def main():
     """Main seeding function."""
-    print("🌱 Seeding Ambient Scribe Templates and Sample Data")
+    print("Seeding Ambient Scribe Templates and Sample Data")
     print("=" * 50)
     
     try:
@@ -216,13 +216,13 @@ def main():
         # Create sample data
         create_sample_data()
         
-        print(f"\n✅ Seeding completed successfully!")
-        print(f"📄 Created {created_templates} new templates")
-        print(f"📁 Templates directory: {PROJECT_ROOT / 'templates'}")
-        print(f"📊 Sample data directory: {PROJECT_ROOT / 'sample_data'}")
+        print(f"\nSeeding completed successfully!")
+        print(f"Created {created_templates} new templates")
+        print(f"Templates directory: {PROJECT_ROOT / 'templates'}")
+        print(f"Sample data directory: {PROJECT_ROOT / 'sample_data'}")
         
     except Exception as e:
-        print(f"\n❌ Error during seeding: {e}")
+        print(f"\nError during seeding: {e}")
         sys.exit(1)
 
 if __name__ == "__main__":
