@@ -12,8 +12,12 @@ import { Transcript, TraceEvent, TemplateInfo, NoteResponse } from '@/lib/schema
 import { Stethoscope, FileText, Mic, Volume2, FolderOpen } from 'lucide-react'
 
 function App() {
+  // Configuration - toggle between streaming and offline transcription
+  const useStreaming = false // Set to true for streaming, false for offline transcription
+  
   // State management
   const [transcript, setTranscript] = useState<Transcript | null>(null)
+  const [currentPartial, setCurrentPartial] = useState<{text: string, speaker: string, speaker_tag: number} | null>(null)
   const [note, setNote] = useState<string>('')
   const [traces, setTraces] = useState<TraceEvent[]>([])
   const [selectedTemplate, setSelectedTemplate] = useState<string>('soap_default')
@@ -195,19 +199,148 @@ function App() {
   const handleAudioUpload = async (file: File) => {
     setIsTranscribing(true)
     setTranscript(null)
+    setCurrentPartial(null) // Clear any partial results from previous transcription
     setCurrentNoteId(null) // Clear current note ID when uploading new audio
     // Don't clear the note completely - let the template remain visible during transcription
     setTraces([])
     setNoteState('template') // Ensure we're in template state during transcription
 
     try {
-      const newTranscript = await AmbientScribeAPI.transcribeFile(file)
-      setTranscript(newTranscript)
-    } catch (error) {
+      
+      if (useStreaming) {
+        // Use streaming transcription
+        const eventSource = AmbientScribeAPI.createStreamingTranscriptionStream(file)
+        
+        eventSource.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data)
+            
+            switch (data.type) {
+              case 'status':
+                console.log('Transcription status:', data.message)
+                break
+                
+              case 'partial':
+                // Update current partial result
+                setCurrentPartial({
+                  text: data.text,
+                  speaker: data.speaker,
+                  speaker_tag: data.speaker_tag || 1
+                })
+                
+                // Ensure we have a transcript object for the UI
+                setTranscript(prev => {
+                  if (!prev) {
+                    return {
+                      id: data.transcript_id || 'streaming',
+                      segments: [],
+                      language: 'en-US',
+                      duration: 0,
+                      filename: file.name,
+                      created_at: new Date().toISOString(),
+                      audio_url: undefined,
+                      speaker_roles: {}
+                    }
+                  }
+                  return prev
+                })
+                break
+                
+              case 'final_segment':
+                // Clear partial result since we have a final segment
+                setCurrentPartial(null)
+                
+                // Add final segment to transcript
+                setTranscript(prev => {
+                  if (!prev) {
+                    return {
+                      id: data.transcript_id || 'streaming',
+                      segments: [data.segment],
+                      language: 'en-US',
+                      duration: data.segment.end || 0,
+                      filename: file.name,
+                      created_at: new Date().toISOString(),
+                      audio_url: undefined,
+                      speaker_roles: {}
+                    }
+                  }
+                  
+                  // Add segment if it's not already present
+                  const existingSegment = prev.segments.find(s => 
+                    s.start === data.segment.start && 
+                    s.text === data.segment.text &&
+                    s.speaker_tag === data.segment.speaker_tag
+                  )
+                  
+                  if (!existingSegment) {
+                    return {
+                      ...prev,
+                      segments: [...prev.segments, data.segment],
+                      duration: Math.max(prev.duration || 0, data.segment.end || 0)
+                    }
+                  }
+                  
+                  return prev
+                })
+                break
+                
+              case 'audio_url':
+                // Update transcript with audio URL
+                setTranscript(prev => {
+                  if (prev) {
+                    return { ...prev, audio_url: data.audio_url }
+                  }
+                  return prev
+                })
+                console.log('Audio URL received:', data.audio_url)
+                break
+                
+              case 'complete':
+                // Final transcript received
+                setTranscript(data.transcript)
+                setCurrentPartial(null) // Clear any remaining partial
+                eventSource.close()
+                setIsTranscribing(false)
+                console.log('Streaming transcription completed')
+                break
+                
+              case 'error':
+                console.error('Streaming transcription error:', data.error)
+                eventSource.close()
+                setIsTranscribing(false)
+                throw new Error(data.error)
+            }
+          } catch (error) {
+            console.error('Error parsing streaming data:', error)
+            eventSource.close()
+            setIsTranscribing(false)
+          }
+        }
+        
+        eventSource.onerror = (error) => {
+          console.error('Streaming transcription connection error:', error)
+          eventSource.close()
+          setIsTranscribing(false)
+        }
+        
+        // Clean up event source on component unmount or when starting new transcription
+        return () => {
+          eventSource.close()
+        }
+      } else {
+        // Fallback to regular transcription
+        const newTranscript = await AmbientScribeAPI.transcribeFile(file)
+        setTranscript(newTranscript)
+        setIsTranscribing(false)
+      }
+    } catch (error: any) {
       console.error('Transcription failed:', error)
-      // Error will be shown by toast
-    } finally {
+      // Log detailed error information for debugging
+      if (error.response?.data) {
+        console.error('Error details:', error.response.data)
+      }
       setIsTranscribing(false)
+      // Error will be shown by toast
     }
   }
 
@@ -631,6 +764,7 @@ function App() {
               <TranscriptViewer 
                 transcript={transcript}
                 isLoading={isTranscribing}
+                currentPartial={useStreaming ? currentPartial : null}
                 onSeekToTime={(seconds) => {
                   audioPlayerRef.current?.seekToTime(seconds)
                 }}

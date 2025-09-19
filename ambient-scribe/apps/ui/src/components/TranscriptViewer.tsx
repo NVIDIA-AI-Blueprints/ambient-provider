@@ -1,15 +1,101 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Transcript, TranscriptSegment } from '@/lib/schema'
-import { MessageSquare, Clock, User, Loader2, FileText } from 'lucide-react'
+import { MessageSquare, Clock, User, Loader2, FileText, ChevronDown } from 'lucide-react'
 
 interface TranscriptViewerProps {
   transcript: Transcript | null
   isLoading: boolean
+  currentPartial?: {text: string, speaker: string, speaker_tag: number} | null
   onSeekToTime?: (seconds: number) => void
 }
 
-export function TranscriptViewer({ transcript, isLoading, onSeekToTime }: TranscriptViewerProps) {
+export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeekToTime }: TranscriptViewerProps) {
   const [selectedSegmentId, setSelectedSegmentId] = useState<string | null>(null)
+  const [newSegmentIds, setNewSegmentIds] = useState<Set<string>>(new Set())
+  const [isUserScrolling, setIsUserScrolling] = useState<boolean>(false)
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const prevSegmentCountRef = useRef<number>(0)
+  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Check if user is near the bottom of the scroll container
+  const isNearBottom = () => {
+    if (!scrollContainerRef.current) return false
+    const { scrollTop, scrollHeight, clientHeight } = scrollContainerRef.current
+    const threshold = 100 // pixels from bottom
+    return scrollHeight - scrollTop - clientHeight < threshold
+  }
+
+  // Handle scroll events to detect user scrolling and auto-rejoin when back at bottom
+  useEffect(() => {
+    const scrollContainer = scrollContainerRef.current
+    if (!scrollContainer) return
+
+    const handleScroll = () => {
+      // Clear existing timeout
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current)
+      }
+
+      // Check if user has scrolled back to the bottom
+      if (isNearBottom()) {
+        // User is back at the bottom, immediately rejoin the stream
+        setIsUserScrolling(false)
+      } else {
+        // Mark as user scrolling
+        setIsUserScrolling(true)
+
+        // Reset user scrolling flag after 1 second of no scrolling (but only if still not at bottom)
+        scrollTimeoutRef.current = setTimeout(() => {
+          // Double-check they're still not at bottom before clearing the flag
+          if (!isNearBottom()) {
+            setIsUserScrolling(false)
+          }
+        }, 1000)
+      }
+    }
+
+    scrollContainer.addEventListener('scroll', handleScroll, { passive: true })
+    
+    return () => {
+      scrollContainer.removeEventListener('scroll', handleScroll)
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current)
+      }
+    }
+  }, [])
+
+  // Auto-scroll to bottom when new segments are added during streaming (only if user isn't scrolling and is near bottom)
+  useEffect(() => {
+    if (transcript && isLoading) {
+      const currentSegmentCount = transcript.segments.length
+      if (currentSegmentCount > prevSegmentCountRef.current) {
+        // Only auto-scroll if user isn't actively scrolling and is near the bottom
+        if (!isUserScrolling && isNearBottom() && scrollContainerRef.current) {
+          scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight
+        }
+        
+        // Mark new segments for animation
+        const newSegments = transcript.segments.slice(prevSegmentCountRef.current)
+        const newIds = new Set(newSegments.map((_, index) => 
+          `seg_${prevSegmentCountRef.current + index}`
+        ))
+        setNewSegmentIds(newIds)
+        
+        // Clear animation after 2 seconds
+        setTimeout(() => {
+          setNewSegmentIds(new Set())
+        }, 2000)
+      }
+      prevSegmentCountRef.current = currentSegmentCount
+    }
+  }, [transcript?.segments.length, isLoading, isUserScrolling])
+
+  // Auto-scroll when partial transcript updates (only if user isn't scrolling and is near bottom)
+  useEffect(() => {
+    if (currentPartial && isLoading && !isUserScrolling && isNearBottom() && scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight
+    }
+  }, [currentPartial?.text, isLoading, isUserScrolling])
 
   // Detect and fix timestamp inconsistencies on the frontend
   const normalizeTranscriptTimestamps = (transcript: Transcript) => {
@@ -158,7 +244,8 @@ export function TranscriptViewer({ transcript, isLoading, onSeekToTime }: Transc
     setSelectedSegmentId(segmentId === selectedSegmentId ? null : segmentId)
   }
 
-  if (isLoading) {
+  // Show loading state only if we don't have any segments yet
+  if (isLoading && (!transcript || transcript.segments.length === 0)) {
     return (
       <div className="bg-white rounded-lg shadow h-full flex flex-col">
         {/* Header */}
@@ -174,7 +261,7 @@ export function TranscriptViewer({ transcript, isLoading, onSeekToTime }: Transc
           <div className="text-center">
             <Loader2 className="h-8 w-8 mx-auto mb-4 text-primary animate-spin" />
             <p className="text-sm text-gray-600">Transcribing audio...</p>
-            <p className="text-xs text-gray-400">This may take a few minutes</p>
+            <p className="text-xs text-gray-400">Real-time streaming transcription</p>
           </div>
         </div>
       </div>
@@ -208,12 +295,18 @@ export function TranscriptViewer({ transcript, isLoading, onSeekToTime }: Transc
   const normalizedTranscript = normalizeTranscriptTimestamps(transcript)
 
   return (
-    <div className="bg-white rounded-lg shadow h-full flex flex-col">
+    <div className="bg-white rounded-lg shadow h-full flex flex-col relative">
       {/* Header */}
       <div className="flex items-center justify-between p-4 border-b border-gray-200 flex-shrink-0">
         <div className="flex items-center space-x-2">
           <FileText className="h-5 w-5 text-primary" />
           <h3 className="text-sm font-medium text-gray-900">Transcript</h3>
+          {isLoading && (
+            <div className="flex items-center space-x-1">
+              <Loader2 className="h-3 w-3 text-green-600 animate-spin" />
+              <span className="text-xs text-green-600 font-medium">Live</span>
+            </div>
+          )}
         </div>
         
         <div className="flex items-center space-x-4 text-xs text-gray-500">
@@ -223,25 +316,29 @@ export function TranscriptViewer({ transcript, isLoading, onSeekToTime }: Transc
               <span>{formatTimestamp(normalizedTranscript.duration)}</span>
             </div>
           )}
-          <span>{normalizedTranscript.segments.length} segments</span>
+          {isLoading && (
+            <span className="text-green-400 font-medium">Streaming...</span>
+          )}
         </div>
       </div>
 
       {/* Transcript Content */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto" ref={scrollContainerRef}>
         {normalizedTranscript.segments.length > 0 ? (
           <div className="p-4 space-y-3">
             {normalizedTranscript.segments.map((segment, index) => {
-              const segmentId = `seg_${Math.round(segment.start * 1000)}`
+              const segmentId = `seg_${index}` // Use index for consistency during streaming
               const isSelected = selectedSegmentId === segmentId
+              const isNew = newSegmentIds.has(segmentId)
               const speakerClasses = getSpeakerClasses(segment.speaker_tag)
               
               return (
                 <div
                   key={index}
                   className={`
-                    transcript-segment cursor-pointer transition-all duration-200
+                    transcript-segment cursor-pointer transition-all duration-500
                     ${isSelected ? `ring-2 ${speakerClasses.ring}` : ''}
+                    ${isNew ? 'animate-pulse bg-green-50 border border-green-200 rounded-lg p-2' : 'p-2'}
                   `}
                   onClick={() => handleSegmentClick(segment)}
                 >
@@ -298,12 +395,72 @@ export function TranscriptViewer({ transcript, isLoading, onSeekToTime }: Transc
                 </div>
               )
             })}
+            
+            {/* Current Partial Transcript - Show in real-time */}
+            {currentPartial && isLoading && (
+              (() => {
+                const speakerClasses = getSpeakerClasses(currentPartial.speaker_tag)
+                return (
+                  <div className={`p-3 ${speakerClasses.badgeBg} border ${speakerClasses.border} rounded-lg animate-pulse`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center space-x-2">
+                        <User className={`h-3 w-3 ${speakerClasses.icon}`} />
+                        <span className={`text-xs font-medium ${speakerClasses.text}`}>
+                          {getSpeakerLabel(currentPartial.speaker_tag)} (partial)
+                        </span>
+                      </div>
+                      <div className={`flex items-center space-x-1 text-xs ${speakerClasses.text}`}>
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <span>transcribing...</span>
+                      </div>
+                    </div>
+                    <p className={`text-sm ${speakerClasses.text} leading-relaxed italic`}>
+                      {currentPartial.text}
+                    </p>
+                  </div>
+                )
+              })()
+            )}
           </div>
         ) : (
-          <div className="p-6 text-center text-gray-500">
-            <MessageSquare className="h-8 w-8 mx-auto mb-2 text-gray-300" />
-            <p className="text-sm">No segments found</p>
-            <p className="text-xs text-gray-400">The transcript appears to be empty</p>
+          <div className="p-6 text-center">
+            {/* Show partial even when no segments exist yet */}
+            {currentPartial && isLoading ? (
+              <div className="space-y-4">
+                {(() => {
+                  const speakerClasses = getSpeakerClasses(currentPartial.speaker_tag)
+                  return (
+                    <div className={`p-4 ${speakerClasses.badgeBg} border ${speakerClasses.border} rounded-lg`}>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center space-x-2">
+                          <User className={`h-3 w-3 ${speakerClasses.icon}`} />
+                          <span className={`text-xs font-medium ${speakerClasses.text}`}>
+                            {getSpeakerLabel(currentPartial.speaker_tag)} (partial)
+                          </span>
+                        </div>
+                        <div className={`flex items-center space-x-1 text-xs ${speakerClasses.text}`}>
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <span>transcribing...</span>
+                        </div>
+                      </div>
+                      <p className={`text-sm ${speakerClasses.text} leading-relaxed italic`}>
+                        {currentPartial.text}
+                      </p>
+                    </div>
+                  )
+                })()}
+                <div className="text-gray-500">
+                  <MessageSquare className="h-6 w-6 mx-auto mb-2 text-gray-300" />
+                  <p className="text-xs">Listening for more speech...</p>
+                </div>
+              </div>
+            ) : (
+              <div className="text-gray-500">
+                <MessageSquare className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+                <p className="text-sm">No segments found</p>
+                <p className="text-xs text-gray-400">The transcript appears to be empty</p>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -315,6 +472,22 @@ export function TranscriptViewer({ transcript, isLoading, onSeekToTime }: Transc
             Source: {normalizedTranscript.filename} • {normalizedTranscript.language}
           </p>
         </div>
+      )}
+
+      {/* Scroll to Bottom Button - Show when user has scrolled up during streaming */}
+      {isLoading && isUserScrolling && !isNearBottom() && (
+        <button
+          onClick={() => {
+            if (scrollContainerRef.current) {
+              scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight
+              setIsUserScrolling(false) // Reset scrolling state to resume auto-scroll
+            }
+          }}
+          className="absolute bottom-4 right-4 bg-primary text-white p-2 rounded-full shadow-lg hover:bg-primary/90 transition-colors z-10"
+          title="Scroll to latest transcript"
+        >
+          <ChevronDown className="h-4 w-4" />
+        </button>
       )}
     </div>
   )

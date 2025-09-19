@@ -5,9 +5,11 @@ import soundfile as sf
 import riva.client
 import riva.client.proto.riva_asr_pb2 as rasr
 from pathlib import Path
-from typing import List
+from typing import List, AsyncGenerator
 import uuid
 from datetime import datetime
+from collections import Counter
+import asyncio
 
 from ambient_scribe.models import Transcript, TranscriptSegment
 from ambient_scribe.deps import Settings
@@ -84,10 +86,16 @@ async def transcribe_audio_file(
             auth = riva.client.Auth(uri=settings.riva_uri)
         else:
             print(f"Using NVIDIA Riva URI: {settings.riva_uri}")
-            auth = riva.client.Auth(uri=settings.riva_uri, use_ssl=True, metadata_args=[
-                ["function-id", settings.riva_function_id],
-                ["authorization", f"Bearer {settings.nvidia_api_key}"]
-            ])
+            auth = riva.client.Auth(
+                uri=settings.riva_uri, 
+                use_ssl=True, 
+                metadata_args=[
+                    ["function-id", settings.riva_function_id],
+                    ["authorization", f"Bearer {settings.nvidia_api_key}"]
+                ]
+            )
+        
+        # Create ASR service with timeout options
         asr_service = riva.client.ASRService(auth)
         
         # Configure recognition
@@ -143,6 +151,241 @@ async def transcribe_audio_file(
         
     except Exception as e:
         raise Exception(f"ASR transcription failed: {str(e)}")
+
+async def stream_transcribe_audio_file(
+    file_path: Path,
+    transcript_id: str,
+    filename: str,
+    settings: Settings
+) -> AsyncGenerator[dict, None]:
+    """Stream transcribe an audio file using NVIDIA Riva ASR with real-time updates."""
+    
+    try:
+        # Check if streaming is enabled
+        if not settings.enable_streaming:
+            # Fall back to regular transcription
+            print(f"Streaming is disabled, falling back to regular transcription")
+            transcript = await transcribe_audio_file(file_path, transcript_id, filename, settings)
+            yield {
+                "type": "final",
+                "transcript": transcript.dict()
+            }
+            return
+
+        # Set up Riva client
+        if settings.self_hosted:
+            print(f"Using self-hosted Riva URI for streaming: {settings.riva_uri}")
+            auth = riva.client.Auth(uri=settings.riva_uri)
+        else:
+            print(f"Using NVIDIA Riva URI for streaming: {settings.riva_uri}")
+            auth = riva.client.Auth(
+                uri=settings.riva_uri, 
+                use_ssl=True, 
+                metadata_args=[
+                    ["function-id", settings.riva_function_id],
+                    ["authorization", f"Bearer {settings.nvidia_api_key}"]
+                ]
+            )
+        asr_service = riva.client.ASRService(auth)
+
+        # Handle audio format - convert MP3 to WAV if needed
+        audio_file_to_use = str(file_path)
+        temp_wav_file = None
+        
+        if str(file_path).endswith('.mp3'):
+            print(f"Converting MP3 to WAV for streaming: {file_path}")
+            y, sr = librosa.load(str(file_path), sr=16000, mono=True)
+            wav_file = str(file_path).replace('.mp3', '_temp.wav')
+            sf.write(wav_file, y, sr)
+            audio_file_to_use = wav_file
+            temp_wav_file = wav_file
+            print(f"Temporary WAV file created: {wav_file}")
+
+        # Configure streaming recognition
+        config = riva.client.StreamingRecognitionConfig(
+            config=riva.client.RecognitionConfig(
+                language_code=settings.riva_language,
+                max_alternatives=1,
+                enable_automatic_punctuation=True,
+                enable_word_time_offsets=True,
+                sample_rate_hertz=16000,
+                audio_channel_count=1,
+                model=settings.riva_model
+            ),
+            interim_results=True,
+        )
+
+        # Enable speaker diarization
+        riva.client.add_speaker_diarization_to_config(config, True, 2)
+
+        print(f"Starting streaming transcription of: {audio_file_to_use}")
+        
+        # Process streaming results
+        current_speaker = None
+        accumulated_text = ""
+        processed_finals = set()
+        segments = []
+
+        try:
+            with riva.client.AudioChunkFileIterator(
+                audio_file_to_use, settings.streaming_chunk_size
+            ) as audio_chunk_iterator:
+                
+                for response in asr_service.streaming_response_generator(
+                    audio_chunks=audio_chunk_iterator,
+                    streaming_config=config,
+                ):
+                    if not response.results:
+                        continue
+                    
+                    for result in response.results:
+                        if not result.alternatives:
+                            continue
+                            
+                        alternative = result.alternatives[0]
+                        transcript = alternative.transcript.strip()
+                        
+                        if not transcript:
+                            continue
+                        
+                        # Get speaker info
+                        speaker = "Speaker"
+                        if hasattr(alternative, 'words') and alternative.words:
+                            speaker_tags = []
+                            for word in alternative.words:
+                                if hasattr(word, 'speaker_tag'):
+                                    speaker_tags.append(word.speaker_tag)
+                            
+                            if speaker_tags:
+                                most_common_speaker = Counter(speaker_tags).most_common(1)[0][0]
+                                speaker = f"Speaker {most_common_speaker}"
+                        
+                        if result.is_final:
+                            # Create a unique key for this final result
+                            result_key = f"{speaker}:{transcript}"
+                            
+                            # Skip if we've already processed this exact final result
+                            if result_key in processed_finals:
+                                continue
+                                
+                            processed_finals.add(result_key)
+                            
+                            # Create transcript segment for final result
+                            start_time = 0.0
+                            end_time = 0.0
+                            confidence = 0.95
+                            
+                            if hasattr(alternative, 'words') and alternative.words:
+                                words = alternative.words
+                                if words:
+                                    try:
+                                        start_time = extract_time(words[0].start_time)
+                                        end_time = extract_time(words[-1].end_time)
+                                        confidences = [getattr(word, 'confidence', 1.0) for word in words if getattr(word, 'confidence', None) is not None]
+                                        confidence = sum(confidences) / len(confidences) if confidences else 0.95
+                                    except:
+                                        pass
+                            
+                            # Extract speaker number
+                            speaker_tag = 0
+                            try:
+                                if speaker.startswith("Speaker "):
+                                    speaker_tag = int(speaker.split(" ")[1])
+                            except:
+                                speaker_tag = 0
+                            
+                            segment = TranscriptSegment(
+                                start=start_time,
+                                end=max(end_time, start_time),
+                                text=transcript,
+                                speaker_tag=speaker_tag,
+                                confidence=confidence
+                            )
+                            segments.append(segment)
+                            
+                            # Yield final segment
+                            yield {
+                                "type": "final_segment",
+                                "segment": segment.dict(),
+                                "speaker": speaker,
+                                "speaker_tag": speaker_tag
+                            }
+                            
+                        else:
+                            # Extract speaker number for partial result
+                            speaker_tag = 0  # Default to 0
+                            try:
+                                if speaker.startswith("Speaker "):
+                                    speaker_tag = int(speaker.split(" ")[1])
+                            except:
+                                speaker_tag = 0
+                            
+                            # Yield partial result
+                            yield {
+                                "type": "partial",
+                                "text": transcript,
+                                "speaker": speaker,
+                                "speaker_tag": speaker_tag
+                            }
+                            
+                        # Small delay to prevent overwhelming the client
+                        await asyncio.sleep(0.01)
+
+        finally:
+            # Clean up temporary WAV file if we created one
+            if temp_wav_file and Path(temp_wav_file).exists():
+                Path(temp_wav_file).unlink()
+                print(f"Cleaned up temporary file: {temp_wav_file}")
+
+        # Create final transcript object
+        duration = segments[-1].end if segments else 0.0
+        
+        transcript_obj = Transcript(
+            id=transcript_id,
+            segments=segments,
+            language=settings.riva_language,
+            duration=duration,
+            filename=filename,
+            created_at=datetime.now()
+        )
+        
+        # Detect speaker roles
+        transcript_obj.speaker_roles = await detect_speaker_roles(transcript_obj, settings)
+        
+        # Yield complete transcript
+        yield {
+            "type": "complete",
+            "transcript": transcript_obj.dict()
+        }
+        
+        print("Streaming transcription completed.")
+        
+    except Exception as e:
+        yield {
+            "type": "error",
+            "error": f"Streaming transcription failed: {str(e)}"
+        }
+        raise Exception(f"Streaming ASR transcription failed: {str(e)}")
+
+def extract_time(time_obj) -> float:
+    """Extract time from Riva time object."""
+    try:
+        if hasattr(time_obj, 'seconds') and hasattr(time_obj, 'nanos'):
+            seconds = getattr(time_obj, 'seconds', None)
+            nanos = getattr(time_obj, 'nanos', None)
+            if seconds is not None and nanos is not None:
+                return max(0.0, seconds + nanos / 1e9)
+        
+        if isinstance(time_obj, (int, float)):
+            return max(0.0, float(time_obj))
+        
+        if hasattr(time_obj, 'total_seconds'):
+            return max(0.0, time_obj.total_seconds())
+            
+    except Exception:
+        pass
+    
+    return 0.0
 
 def convert_to_wav(file_path: Path) -> io.BytesIO:
     """Convert audio file to WAV format suitable for Riva."""
