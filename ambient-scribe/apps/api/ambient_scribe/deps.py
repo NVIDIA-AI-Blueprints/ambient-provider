@@ -5,6 +5,10 @@ import os
 from pathlib import Path
 
 from pydantic_settings import BaseSettings
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
 
 class Settings(BaseSettings):
     """Application settings."""
@@ -13,7 +17,9 @@ class Settings(BaseSettings):
     api_title: str = "Ambient Scribe API"
     api_version: str = "0.1.0"
     
-    # NVIDIA/OpenAI API
+    # NVIDIA API
+    self_hosted: bool = True
+    riva_function_id: str = ""
     nvidia_api_key: str = ""
     openai_base_url: str = "https://integrate.api.nvidia.com/v1"
     llm_model: str = "nvidia/llama-3.3-nemotron-super-49b-v1"
@@ -48,7 +54,21 @@ class Settings(BaseSettings):
 @lru_cache()
 def get_settings() -> Settings:
     """Get cached application settings."""
-    return Settings()
+    # When Settings() is instantiated, Pydantic automatically:
+    # 1. Looks for environment variables matching field names
+    # 2. Converts types (str → bool, str → int, etc.)
+    # 3. Uses field defaults if no env var is found
+    # 4. Validates the values according to field types
+    
+    settings = Settings()
+    
+    # Optional: Print what values were loaded (for debugging)
+    print("Settings loaded:")
+    print(f"  nvidia_api_key: {'***' if settings.nvidia_api_key else 'NOT SET'}")
+    print(f"  debug: {settings.debug}")
+    print(f"  riva_uri: {settings.riva_uri}")
+    
+    return settings
 
 def get_upload_dir() -> Path:
     """Get upload directory path."""

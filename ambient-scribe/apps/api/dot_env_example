@@ -3,15 +3,18 @@ DEBUG=false
 API_TITLE="Ambient Scribe API"
 API_VERSION="0.1.0"
 
-# NVIDIA/OpenAI API Keys
+# NVIDIA API Keys
 NVIDIA_API_KEY=your_nvidia_api_key_here
 OPENAI_BASE_URL=https://integrate.api.nvidia.com/v1
 LLM_MODEL=nvidia/llama-3.3-nemotron-super-49b-v1
 
 # NVIDIA Riva ASR Configuration
-RIVA_URI=10.176.221.180:50051
-RIVA_MODEL=parakeet-1.1b-en-US-asr-offline-silero-vad-asr-bls-ensemble
+SELF_HOSTED=true
+RIVA_FUNCTION_ID=your_riva_hosted_function_id_here
+RIVA_URI=grpc.nvcf.nvidia.com:443
+RIVA_MODEL=parakeet-1.1b-en-US-asr-offline-silero-vad-sortformer
 RIVA_LANGUAGE=en-US
+RIVA_USE_SSL=false
 ENABLE_SPEAKER_DIARIZATION=true
 
 # Storage Configuration
