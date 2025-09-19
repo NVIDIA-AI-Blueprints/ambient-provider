@@ -79,7 +79,15 @@ async def transcribe_audio_file(
         audio_data = convert_to_wav(file_path)
         
         # Set up Riva client
-        auth = riva.client.Auth(uri=settings.riva_uri)
+        if settings.self_hosted:
+            print(f"Using self-hosted Riva URI: {settings.riva_uri}")
+            auth = riva.client.Auth(uri=settings.riva_uri)
+        else:
+            print(f"Using NVIDIA Riva URI: {settings.riva_uri}")
+            auth = riva.client.Auth(uri=settings.riva_uri, use_ssl=True, metadata_args=[
+                ["function-id", settings.riva_function_id],
+                ["authorization", f"Bearer {settings.nvidia_api_key}"]
+            ])
         asr_service = riva.client.ASRService(auth)
         
         # Configure recognition
