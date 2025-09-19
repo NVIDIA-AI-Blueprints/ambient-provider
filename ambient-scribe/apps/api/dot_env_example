@@ -14,8 +14,11 @@ RIVA_FUNCTION_ID=your_riva_hosted_function_id_here
 RIVA_URI=grpc.nvcf.nvidia.com:443
 RIVA_MODEL=parakeet-1.1b-en-US-asr-offline-silero-vad-sortformer
 RIVA_LANGUAGE=en-US
-RIVA_USE_SSL=false
 ENABLE_SPEAKER_DIARIZATION=true
+
+# Streaming Configuration
+ENABLE_STREAMING=true
+STREAMING_CHUNK_SIZE=1600
 
 # Storage Configuration
 STORAGE_BACKEND=local

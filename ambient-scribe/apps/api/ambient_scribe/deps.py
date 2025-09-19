@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     riva_language: str = "en-US"
     enable_speaker_diarization: bool = True
     
+    # Streaming Configuration
+    enable_streaming: bool = True
+    streaming_chunk_size: int = 1600
+    
     # Storage
     storage_backend: str = "local"  # "local"
     upload_dir: str = "./uploads"
