@@ -14,6 +14,8 @@ services:
       - UPLOAD_DIR=/app/uploads
       - TEMPLATES_DIR=/app/templates
       - MAX_CONCURRENT_TRANSCRIPTIONS=${MAX_CONCURRENT_TRANSCRIPTIONS:-3}
+      - NUMBA_CACHE_DIR=/tmp/numba_cache
+      - NUMBA_DISABLE_CACHING=1
     volumes:
       - api_uploads:/app/uploads
       - api_logs:/app/logs

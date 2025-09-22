@@ -1,5 +1,15 @@
 """Automatic Speech Recognition service using NVIDIA Riva."""
 import io
+import os
+# Configure numba/librosa caching before importing librosa to avoid Docker issues
+# Don't disable JIT entirely as it breaks librosa, just fix the caching
+os.environ['NUMBA_CACHE_DIR'] = '/tmp/numba_cache'  # Set writable cache directory
+os.environ['NUMBA_DISABLE_CACHING'] = '1'  # Disable caching to avoid permission issues
+
+# Ensure cache directory exists and is writable
+import pathlib
+pathlib.Path('/tmp/numba_cache').mkdir(parents=True, exist_ok=True)
+
 import librosa
 import soundfile as sf
 import riva.client
@@ -397,10 +407,6 @@ def convert_to_wav(file_path: Path) -> io.BytesIO:
     """Convert audio file to WAV format suitable for Riva."""
     
     try:
-        # Disable librosa caching to avoid Docker issues
-        import os
-        os.environ['NUMBA_CACHE_DIR'] = '/tmp'
-        
         # Load audio with librosa (supports many formats)
         y, sr = librosa.load(str(file_path), sr=None)
         

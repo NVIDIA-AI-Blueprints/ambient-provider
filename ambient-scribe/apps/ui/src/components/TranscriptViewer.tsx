@@ -197,8 +197,8 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
     }
     
     // Fallback to original hardcoded logic
-    if (speakerTag === 0) return 'Provider'
-    if (speakerTag === 1) return 'Patient'
+    if (speakerTag === 0) return 'Patient'
+    if (speakerTag === 1) return 'Provider'
     if (speakerTag !== undefined) return `Speaker ${speakerTag}`
     return 'Speaker'
   }

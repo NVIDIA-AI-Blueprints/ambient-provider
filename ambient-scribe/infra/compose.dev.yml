@@ -14,6 +14,8 @@ services:
       - STORAGE_BACKEND=local
       - UPLOAD_DIR=/app/uploads
       - TEMPLATES_DIR=/app/templates
+      - NUMBA_CACHE_DIR=/tmp/numba_cache
+      - NUMBA_DISABLE_CACHING=1
     volumes:
       - ../apps/api:/app:delegated
     command: ["uvicorn", "ambient_scribe.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
