@@ -1,6 +1,6 @@
 {# Template: SOAP Note - Detailed
 # Description: Comprehensive SOAP format with additional sections
-# Sections: chief_complaint, history_present_illness, review_of_systems, past_medical_history, medications, allergies, social_history, assessment, plan, follow_up
+# Sections: chief_complaint, history_of_present_illness, review_of_systems, past_medical_history, medications, allergies, social_history, assessment, plan, follow_up
 # Custom: false
 #}
 
@@ -10,7 +10,7 @@
 {{ chief_complaint or "Chief complaint not clearly stated in transcript." }}
 
 ## History of Present Illness
-{{ history_present_illness or subjective or "No history of present illness documented." }}
+{{ history_of_present_illness or subjective or "No history of present illness documented." }}
 
 ## Review of Systems
 {{ review_of_systems or "No review of systems performed." }}
