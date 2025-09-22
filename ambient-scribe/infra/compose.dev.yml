@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   api:
     build:
@@ -18,8 +16,6 @@ services:
       - TEMPLATES_DIR=/app/templates
     volumes:
       - ../apps/api:/app:delegated
-      - api_uploads:/app/uploads
-      - api_logs:/app/logs
     command: ["uvicorn", "ambient_scribe.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     networks:
       - ambient-network
@@ -48,30 +44,7 @@ services:
       timeout: 5s
       retries: 3
 
-  # Optional: Redis for session storage/caching
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    command: ["redis-server", "--appendonly", "yes"]
-    networks:
-      - ambient-network
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 30s
-      timeout: 3s
-      retries: 3
 
 networks:
   ambient-network:
     driver: bridge
-
-volumes:
-  api_uploads:
-    driver: local
-  api_logs:
-    driver: local
-  redis_data:
-    driver: local
