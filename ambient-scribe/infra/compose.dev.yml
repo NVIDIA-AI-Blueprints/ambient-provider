@@ -19,7 +19,7 @@ services:
     volumes:
       - ../apps/api:/app:delegated
       - ../apps/api/.env:/app/.env:delegated
-    command: ["uvicorn", "ambient_scribe.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app", "--reload-include", "*.env", "--reload-include", "**/.env*"]
+    command: ["uvicorn", "ambient_scribe.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app"]
     networks:
       - ambient-network
     healthcheck:
