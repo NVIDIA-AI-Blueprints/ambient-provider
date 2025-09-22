@@ -13,7 +13,8 @@ import { Stethoscope, FileText, Mic, Volume2, FolderOpen } from 'lucide-react'
 
 function App() {
   // Configuration - toggle between streaming and offline transcription
-  const useStreaming = false // Set to true for streaming, false for offline transcription
+  // Read from environment variable, default to true if not set
+  const useStreaming = import.meta.env.VITE_USE_STREAMING !== 'false'
   
   // State management
   const [transcript, setTranscript] = useState<Transcript | null>(null)
@@ -265,32 +266,57 @@ function App() {
                     }
                   }
                   
-                  // Add segment if it's not already present
-                  const existingSegment = prev.segments.find(s => 
-                    s.start === data.segment.start && 
-                    s.text === data.segment.text &&
-                    s.speaker_tag === data.segment.speaker_tag
-                  )
+                  const newSegment = data.segment
+                  const segments = [...prev.segments]
                   
-                  if (!existingSegment) {
-                    return {
-                      ...prev,
-                      segments: [...prev.segments, data.segment],
-                      duration: Math.max(prev.duration || 0, data.segment.end || 0)
+                  // Check if the most recent segment is from the same speaker
+                  const lastSegment = segments[segments.length - 1]
+                  const isSameSpeaker = lastSegment && 
+                    lastSegment.speaker_tag === newSegment.speaker_tag
+                  
+                  console.log(`[SPEAKER TRACKING] New segment from speaker ${newSegment.speaker_tag}, last segment from speaker ${lastSegment?.speaker_tag}, same speaker: ${isSameSpeaker}`)
+                  
+                  if (isSameSpeaker) {
+                    // Append text to the existing segment instead of creating a new one
+                    console.log(`[SPEAKER TRACKING] Appending text "${newSegment.text}" to existing segment`)
+                    
+                    segments[segments.length - 1] = {
+                      ...lastSegment,
+                      text: lastSegment.text + ' ' + newSegment.text,
+                      end: newSegment.end, // Update end time to the latest
+                      confidence: newSegment.confidence // Use latest confidence if available
                     }
+                  } else {
+                    // Different speaker or first segment, add as new segment
+                    console.log(`[SPEAKER TRACKING] Adding new segment from speaker ${newSegment.speaker_tag}`)
+                    segments.push(newSegment)
                   }
                   
-                  return prev
+                  return {
+                    ...prev,
+                    segments,
+                    duration: Math.max(prev.duration || 0, newSegment.end || 0)
+                  }
                 })
                 break
                 
               case 'audio_url':
-                // Update transcript with audio URL
+                // Update transcript with audio URL, create transcript object if it doesn't exist
                 setTranscript(prev => {
                   if (prev) {
                     return { ...prev, audio_url: data.audio_url }
                   }
-                  return prev
+                  // Create a new transcript object if one doesn't exist yet
+                  return {
+                    id: data.transcript_id || 'streaming',
+                    segments: [],
+                    language: 'en-US',
+                    duration: 0,
+                    filename: file.name,
+                    created_at: new Date().toISOString(),
+                    audio_url: data.audio_url,
+                    speaker_roles: {}
+                  }
                 })
                 console.log('Audio URL received:', data.audio_url)
                 break
@@ -654,10 +680,11 @@ function App() {
               <div className="mt-6">
                 <button
                   onClick={handleGenerateNote}
-                  disabled={!transcript || isGenerating || isCurrentSessionGenerated()}
+                  disabled={!transcript || isTranscribing || isGenerating || isCurrentSessionGenerated()}
                   className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
                 >
-                  {isGenerating ? 'Generating Note...' : 
+                  {isTranscribing ? 'Transcribing Audio...' :
+                   isGenerating ? 'Generating Note...' : 
                    isCurrentSessionGenerated() ? 'Note Already Generated' :
                    'Generate Medical Note'}
                 </button>

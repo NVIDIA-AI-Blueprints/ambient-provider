@@ -5,7 +5,7 @@ import { MessageSquare, Clock, User, Loader2, FileText, ChevronDown } from 'luci
 interface TranscriptViewerProps {
   transcript: Transcript | null
   isLoading: boolean
-  currentPartial?: {text: string, speaker: string, speaker_tag: number} | null
+  currentPartial?: {text: string, speaker: string, speaker_tag?: number} | null
   onSeekToTime?: (seconds: number) => void
 }
 
@@ -190,6 +190,7 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
 
   const getSpeakerLabel = (speakerTag?: number) => {
     // Use stored speaker roles if available
+    console.warn(transcript?.speaker_roles)
     if (transcript?.speaker_roles && speakerTag !== undefined && transcript.speaker_roles[speakerTag]) {
       const role = transcript.speaker_roles[speakerTag]
       return role === 'patient' ? 'Patient' : role === 'provider' ? 'Provider' : `Speaker ${speakerTag}`
@@ -227,6 +228,16 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
           badgeBg: 'bg-purple-100',
           border: 'border-purple-200',
           ring: 'ring-purple-300',
+        }
+      case undefined:
+      case null:
+        // Neutral color for partial transcripts without speaker identification
+        return {
+          text: 'text-slate-700',
+          icon: 'text-slate-600',
+          badgeBg: 'bg-slate-100',
+          border: 'border-slate-200',
+          ring: 'ring-slate-300',
         }
       default:
         return {
@@ -405,9 +416,6 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center space-x-2">
                         <User className={`h-3 w-3 ${speakerClasses.icon}`} />
-                        <span className={`text-xs font-medium ${speakerClasses.text}`}>
-                          {getSpeakerLabel(currentPartial.speaker_tag)} (partial)
-                        </span>
                       </div>
                       <div className={`flex items-center space-x-1 text-xs ${speakerClasses.text}`}>
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -434,9 +442,6 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
                       <div className="flex items-center justify-between mb-2">
                         <div className="flex items-center space-x-2">
                           <User className={`h-3 w-3 ${speakerClasses.icon}`} />
-                          <span className={`text-xs font-medium ${speakerClasses.text}`}>
-                            {getSpeakerLabel(currentPartial.speaker_tag)} (partial)
-                          </span>
                         </div>
                         <div className={`flex items-center space-x-1 text-xs ${speakerClasses.text}`}>
                           <Loader2 className="h-3 w-3 animate-spin" />

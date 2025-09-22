@@ -5,7 +5,7 @@ import soundfile as sf
 import riva.client
 import riva.client.proto.riva_asr_pb2 as rasr
 from pathlib import Path
-from typing import List, AsyncGenerator
+from typing import List, AsyncGenerator, Dict, Any
 import uuid
 from datetime import datetime
 from collections import Counter
@@ -14,6 +14,17 @@ import asyncio
 from ambient_scribe.models import Transcript, TranscriptSegment
 from ambient_scribe.deps import Settings
 import json
+
+
+def serialize_for_json(data: Dict[str, Any]) -> Dict[str, Any]:
+    """Convert datetime objects to ISO format strings for JSON serialization."""
+    serialized = {}
+    for key, value in data.items():
+        if isinstance(value, datetime):
+            serialized[key] = value.isoformat()
+        else:
+            serialized[key] = value
+    return serialized
 
 async def detect_speaker_roles(transcript: Transcript, settings: Settings) -> dict:
     """Simple LLM call to detect which speaker ID is patient vs provider."""
@@ -166,9 +177,11 @@ async def stream_transcribe_audio_file(
             # Fall back to regular transcription
             print(f"Streaming is disabled, falling back to regular transcription")
             transcript = await transcribe_audio_file(file_path, transcript_id, filename, settings)
+            transcript_dict = serialize_for_json(transcript.dict())
+            
             yield {
                 "type": "final",
-                "transcript": transcript.dict()
+                "transcript": transcript_dict
             }
             return
 
@@ -302,7 +315,7 @@ async def stream_transcribe_audio_file(
                                 confidence=confidence
                             )
                             segments.append(segment)
-                            
+                                                        
                             # Yield final segment
                             yield {
                                 "type": "final_segment",
@@ -312,20 +325,11 @@ async def stream_transcribe_audio_file(
                             }
                             
                         else:
-                            # Extract speaker number for partial result
-                            speaker_tag = 0  # Default to 0
-                            try:
-                                if speaker.startswith("Speaker "):
-                                    speaker_tag = int(speaker.split(" ")[1])
-                            except:
-                                speaker_tag = 0
-                            
                             # Yield partial result
                             yield {
                                 "type": "partial",
                                 "text": transcript,
                                 "speaker": speaker,
-                                "speaker_tag": speaker_tag
                             }
                             
                         # Small delay to prevent overwhelming the client
@@ -350,12 +354,14 @@ async def stream_transcribe_audio_file(
         )
         
         # Detect speaker roles
-        transcript_obj.speaker_roles = await detect_speaker_roles(transcript_obj, settings)
+        # transcript_obj.speaker_roles = await detect_speaker_roles(transcript_obj, settings)
         
         # Yield complete transcript
+        transcript_dict = serialize_for_json(transcript_obj.dict())
+        
         yield {
             "type": "complete",
-            "transcript": transcript_obj.dict()
+            "transcript": transcript_dict
         }
         
         print("Streaming transcription completed.")
