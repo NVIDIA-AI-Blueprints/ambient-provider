@@ -18,7 +18,8 @@ services:
       - NUMBA_DISABLE_CACHING=1
     volumes:
       - ../apps/api:/app:delegated
-    command: ["uvicorn", "ambient_scribe.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+      - ../apps/api/.env:/app/.env:delegated
+    command: ["uvicorn", "ambient_scribe.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app", "--reload-include", "*.env", "--reload-include", "**/.env*"]
     networks:
       - ambient-network
     healthcheck:
@@ -31,20 +32,25 @@ services:
   ui:
     build:
       context: ..
-      dockerfile: infra/docker/ui.Dockerfile
+      dockerfile: infra/docker/ui.dev.Dockerfile
     ports:
-      - "5173:80"
+      - "5173:5173"
     environment:
-      - VITE_API_BASE=http://localhost:8000/api
+      - VITE_API_BASE=/api
+      - VITE_API_PROXY_TARGET=http://api:8000
+    volumes:
+      - ../apps/ui:/app:delegated
+      - /app/node_modules
     depends_on:
       - api
     networks:
       - ambient-network
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80/"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5173/"]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 15s
 
 
 networks:

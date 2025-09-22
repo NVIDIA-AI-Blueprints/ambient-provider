@@ -55,14 +55,12 @@ class Settings(BaseSettings):
         env_file = ".env"
         case_sensitive = False
 
-@lru_cache()
-def get_settings() -> Settings:
-    """Get cached application settings."""
-    # When Settings() is instantiated, Pydantic automatically:
-    # 1. Looks for environment variables matching field names
-    # 2. Converts types (str → bool, str → int, etc.)
-    # 3. Uses field defaults if no env var is found
-    # 4. Validates the values according to field types
+def _load_settings() -> Settings:
+    """Internal function to load settings."""
+    # Reload dotenv in development to pick up .env file changes
+    # This allows hot-reloading of environment variables in development
+    if os.getenv("DEBUG", "false").lower() == "true":
+        load_dotenv(override=True)  # Reload and override existing env vars
     
     settings = Settings()
     
@@ -71,8 +69,24 @@ def get_settings() -> Settings:
     print(f"  nvidia_api_key: {'***' if settings.nvidia_api_key else 'NOT SET'}")
     print(f"  debug: {settings.debug}")
     print(f"  riva_uri: {settings.riva_uri}")
+    print(f"  enable_streaming: {settings.enable_streaming}")
     
     return settings
+
+# Cached version for production
+@lru_cache()
+def _get_settings_cached() -> Settings:
+    """Get cached application settings for production."""
+    return _load_settings()
+
+def get_settings() -> Settings:
+    """Get application settings with smart caching based on environment."""
+    # In development (DEBUG=true), don't cache settings to allow hot-reloading
+    # In production (DEBUG=false), use caching for performance
+    if os.getenv("DEBUG", "false").lower() == "true":
+        return _load_settings()  # No caching in development
+    else:
+        return _get_settings_cached()  # Cached in production
 
 def get_upload_dir() -> Path:
     """Get upload directory path."""
