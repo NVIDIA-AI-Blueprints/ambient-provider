@@ -5,6 +5,10 @@ import os
 from pathlib import Path
 
 from pydantic_settings import BaseSettings
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
 
 class Settings(BaseSettings):
     """Application settings."""
@@ -13,20 +17,25 @@ class Settings(BaseSettings):
     api_title: str = "Ambient Scribe API"
     api_version: str = "0.1.0"
     
-    # NVIDIA/OpenAI API
+    # NVIDIA API
+    self_hosted: bool = True
+    riva_function_id: str = ""
     nvidia_api_key: str = ""
-    openai_api_key: str = ""
     openai_base_url: str = "https://integrate.api.nvidia.com/v1"
     llm_model: str = "nvidia/llama-3.3-nemotron-super-49b-v1"
     
     # Riva ASR Configuration
     riva_uri: str = "10.176.221.180:50051"
-    riva_model: str = "parakeet-1.1b-en-US-asr-offline-silero-vad-asr-bls-ensemble"
+    riva_model: str = "parakeet-1.1b-en-US-asr-offline-silero-vad-sortformer"
     riva_language: str = "en-US"
     enable_speaker_diarization: bool = True
     
+    # Streaming Configuration
+    enable_streaming: bool = True
+    streaming_chunk_size: int = 1600
+    
     # Storage
-    storage_backend: str = "local"  # "local" or "s3"
+    storage_backend: str = "local"  # "local"
     upload_dir: str = "./uploads"
     max_file_size: int = 100 * 1024 * 1024  # 100MB
     
@@ -46,10 +55,38 @@ class Settings(BaseSettings):
         env_file = ".env"
         case_sensitive = False
 
+def _load_settings() -> Settings:
+    """Internal function to load settings."""
+    # Reload dotenv in development to pick up .env file changes
+    # This allows hot-reloading of environment variables in development
+    if os.getenv("DEBUG", "false").lower() == "true":
+        load_dotenv(override=True)  # Reload and override existing env vars
+    
+    settings = Settings()
+    
+    # Optional: Print what values were loaded (for debugging)
+    print("Settings loaded:")
+    print(f"  nvidia_api_key: {'***' if settings.nvidia_api_key else 'NOT SET'}")
+    print(f"  debug: {settings.debug}")
+    print(f"  riva_uri: {settings.riva_uri}")
+    print(f"  enable_streaming: {settings.enable_streaming}")
+    
+    return settings
+
+# Cached version for production
 @lru_cache()
+def _get_settings_cached() -> Settings:
+    """Get cached application settings for production."""
+    return _load_settings()
+
 def get_settings() -> Settings:
-    """Get cached application settings."""
-    return Settings()
+    """Get application settings with smart caching based on environment."""
+    # In development (DEBUG=true), don't cache settings to allow hot-reloading
+    # In production (DEBUG=false), use caching for performance
+    if os.getenv("DEBUG", "false").lower() == "true":
+        return _load_settings()  # No caching in development
+    else:
+        return _get_settings_cached()  # Cached in production
 
 def get_upload_dir() -> Path:
     """Get upload directory path."""

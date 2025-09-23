@@ -39,8 +39,12 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 COPY apps/api /app
 
 # Create necessary directories
-RUN mkdir -p /app/uploads /app/logs && \
-    chown -R appuser:appuser /app
+RUN mkdir -p /app/uploads /app/logs /tmp/numba_cache && \
+    chown -R appuser:appuser /app /tmp/numba_cache
+
+# Set environment variables to prevent librosa/numba caching issues
+ENV NUMBA_CACHE_DIR=/tmp/numba_cache
+ENV NUMBA_DISABLE_CACHING=1
 
 # Switch to non-root user
 USER appuser

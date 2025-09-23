@@ -5,34 +5,34 @@
 
 set -e
 
-echo "🔄 Restarting production containers to apply audio playback fixes..."
+echo "Restarting production containers to apply audio playback fixes..."
 
 # Navigate to the infra directory
 cd "$(dirname "$0")/../infra"
 
 # Stop and remove existing containers
-echo "📦 Stopping existing containers..."
+echo "Stopping existing containers..."
 docker compose -f compose.prod.yml down
 
 # Rebuild nginx container to pick up configuration changes
-echo "🔨 Rebuilding nginx container with updated configuration..."
+echo "Rebuilding nginx container with updated configuration..."
 docker compose -f compose.prod.yml build nginx
 
 # Start all services
-echo "🚀 Starting production services..."
+echo "Starting production services..."
 docker compose -f compose.prod.yml up -d
 
 # Wait for services to be healthy
-echo "⏳ Waiting for services to be healthy..."
+echo "Waiting for services to be healthy..."
 sleep 10
 
 # Check service status
-echo "📊 Checking service status..."
+echo "Checking service status..."
 docker compose -f compose.prod.yml ps
 
-echo "✅ Production restart complete!"
+echo "Production restart complete!"
 echo ""
-echo "🎵 Audio playback should now work in the Docker deployment."
+echo "Audio playback should now work in the Docker deployment."
 echo ""
 echo "To test:"
 echo "1. Access your application at https://localhost:443 (or your configured domain)"
