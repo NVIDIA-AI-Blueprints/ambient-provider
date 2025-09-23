@@ -21,9 +21,6 @@ dev: validate-env ## Start development environment
 validate-env: ## Validate environment configuration
 	@./scripts/validate-env.sh
 
-dev-daemon: ## Start development environment in background
-	docker compose -f $(DEV_COMPOSE) up --build -d
-
 dev-logs: ## Follow development logs
 	docker compose -f $(DEV_COMPOSE) logs -f
 
@@ -64,10 +61,6 @@ health: ## Check service health
 	@curl -f http://localhost:8000/api/health/ || echo "API not responding"
 	@curl -f http://localhost:5173/ || echo "UI not responding"
 
-##@ Development Tools
-install: ## Install development dependencies
-	cd apps/api && pip install -e ".[dev]"
-	cd apps/ui && npm install
 
 fmt: ## Format code
 	cd apps/api && black . && isort .
@@ -84,9 +77,6 @@ test: ## Run tests
 ##@ Database & Setup
 bootstrap: ## Initialize the application
 	./scripts/bootstrap.sh
-
-seed: ## Seed templates and sample data
-	python3 scripts/seed_templates.py
 
 clean: ## Clean up containers and volumes
 	docker compose -f $(DEV_COMPOSE) down -v
@@ -129,9 +119,6 @@ ps: ## Show running containers
 
 top: ## Show container resource usage
 	docker stats
-
-##@ Default
-all: bootstrap build up ## Bootstrap, build and start everything
 
 # Default target
 .DEFAULT_GOAL := help
