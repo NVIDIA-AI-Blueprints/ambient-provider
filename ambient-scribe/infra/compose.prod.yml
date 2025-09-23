@@ -42,8 +42,7 @@ services:
   ui:
     image: ambient-scribe/ui:latest
     restart: unless-stopped
-    ports:
-      - "80:80"
+    # No external ports - accessed through reverse proxy only
     environment:
       - VITE_API_BASE=/api
     depends_on:
@@ -68,12 +67,13 @@ services:
         max-file: "3"
 
 
-  # Nginx reverse proxy for production
+  # Nginx reverse proxy for production - main entry point
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped
     ports:
-      - "443:443"
+      - "80:80"   # HTTP traffic
+      - "443:443" # HTTPS traffic
     volumes:
       - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./docker/default.conf:/etc/nginx/conf.d/default.conf:ro
