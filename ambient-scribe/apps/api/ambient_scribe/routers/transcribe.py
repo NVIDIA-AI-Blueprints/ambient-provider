@@ -8,7 +8,7 @@ import asyncio
 from pathlib import Path
 
 from ambient_scribe.models import Transcript, ErrorResponse
-from ambient_scribe.services.asr import transcribe_audio_file
+from ambient_scribe.services.asr import transcribe_audio_file, stream_transcribe_audio_file
 from ambient_scribe.deps import get_settings, get_upload_dir
 
 router = APIRouter()
@@ -99,22 +99,119 @@ async def transcribe_file(
             detail=f"Transcription failed: {str(e)}"
         )
 
+@router.post("/stream", response_model=None)
+async def stream_transcribe_file(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    settings=Depends(get_settings),
+    upload_dir: Path = Depends(get_upload_dir)
+):
+    """Stream transcribe an uploaded audio file with real-time updates."""
+
+    logger = logging.getLogger("ambient_scribe.transcribe")
+    logger.debug(f"Received streaming file upload: filename={file.filename}, content_type={file.content_type}")
+
+    # Validate file type
+    if not file.content_type or not file.content_type.startswith("audio/"):
+        logger.warning(f"Rejected file: filename={file.filename}, content_type={file.content_type}")
+        raise HTTPException(
+            status_code=400,
+            detail="File must be an audio file"
+        )
+
+    # Check file size
+    file_size = getattr(file, "size", None)
+    logger.debug(f"File size: {file_size}")
+    if file_size and file_size > settings.max_file_size:
+        logger.warning(f"File too large: {file_size} > {settings.max_file_size}")
+        raise HTTPException(
+            status_code=413,
+            detail=f"File too large. Maximum size is {settings.max_file_size} bytes"
+        )
+
+    # Generate unique ID and save file
+    transcript_id = str(uuid.uuid4())
+    file_path = upload_dir / f"{transcript_id}_{file.filename}"
+    logger.info(f"Saving uploaded file to: {file_path}")
+
+    try:
+        # Save uploaded file
+        content = await file.read()
+        logger.debug(f"Read {len(content)} bytes from uploaded file")
+        with open(file_path, "wb") as buffer:
+            buffer.write(content)
+        logger.info(f"File saved successfully: {file_path}")
+
+        # Create streaming generator
+        async def stream_transcription():
+            try:
+                # Send initial status
+                yield f"data: {json.dumps({'type': 'status', 'message': 'Starting transcription...', 'transcript_id': transcript_id})}\n\n"
+                
+                # Stream transcription results
+                last_result = None
+                async for result in stream_transcribe_audio_file(
+                    file_path=file_path,
+                    transcript_id=transcript_id,
+                    filename=file.filename,
+                    settings=settings
+                ):
+                    yield f"data: {json.dumps(result)}\n\n"
+                    last_result = result
+                
+                # Store final transcript if completed and send audio_url
+                if last_result and last_result.get('type') == 'complete' and 'transcript' in last_result:
+                    transcript_data = last_result['transcript']
+                    transcript_obj = Transcript(**transcript_data)
+                    # Add audio URL
+                    audio_url = f"/api/uploads/{transcript_id}_{file.filename}"
+                    transcript_obj.audio_url = audio_url
+                    _transcripts[transcript_id] = transcript_obj
+                    
+                    # Send audio_url as a separate event for frontend
+                    yield f"data: {json.dumps({'type': 'audio_url', 'audio_url': audio_url, 'transcript_id': transcript_id})}\n\n"
+                    logger.info(f"Streaming transcription completed: transcript_id={transcript_id}")
+
+            except Exception as e:
+                logger.error(f"Streaming transcription error: {e}", exc_info=True)
+                yield f"data: {json.dumps({'type': 'error', 'error': str(e)})}\n\n"
+
+        return StreamingResponse(
+            stream_transcription(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Headers": "Cache-Control"
+            }
+        )
+
+    except Exception as e:
+        logger.error(f"Exception during streaming transcription setup: {e}", exc_info=True)
+        # Cleanup file if setup failed
+        if file_path.exists():
+            try:
+                file_path.unlink()
+                logger.info(f"Cleaned up file after failure: {file_path}")
+            except Exception as cleanup_exc:
+                logger.error(f"Failed to cleanup file: {file_path}, error: {cleanup_exc}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Streaming transcription setup failed: {str(e)}"
+        )
+
 @router.get("/stream/{transcript_id}")
-async def stream_transcription(transcript_id: str):
-    """Stream transcription progress (placeholder for real-time transcription)."""
+async def stream_transcription_status(transcript_id: str):
+    """Stream transcription progress for existing transcript (placeholder for progress tracking)."""
     
     async def generate_progress():
-        # Simulate progress events
-        for i in range(0, 101, 10):
-            yield f"data: {json.dumps({'progress': i, 'status': 'processing'})}\n\n"
-            await asyncio.sleep(0.5)
-        
-        # Final result
+        # Check if transcript exists
         if transcript_id in _transcripts:
             transcript_data = _transcripts[transcript_id].dict()
-            yield f"data: {json.dumps({'progress': 100, 'status': 'complete', 'transcript': transcript_data})}\n\n"
+            yield f"data: {json.dumps({'type': 'complete', 'transcript': transcript_data})}\n\n"
         else:
-            yield f"data: {json.dumps({'progress': 100, 'status': 'error', 'message': 'Transcript not found'})}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'error': 'Transcript not found'})}\n\n"
     
     return StreamingResponse(
         generate_progress(),

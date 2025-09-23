@@ -19,9 +19,9 @@ RUN npm run build
 # Production stage with nginx
 FROM nginx:1.27-alpine
 
-# Copy custom nginx configuration
-COPY infra/docker/nginx.conf /etc/nginx/nginx.conf
-COPY infra/docker/default.conf /etc/nginx/conf.d/default.conf
+# Copy UI-specific nginx configuration
+COPY infra/docker/ui-nginx.conf /etc/nginx/nginx.conf
+COPY infra/docker/ui-default.conf /etc/nginx/conf.d/default.conf
 
 # Copy built application
 COPY --from=builder /app/dist /usr/share/nginx/html

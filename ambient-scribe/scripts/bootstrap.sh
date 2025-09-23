@@ -5,7 +5,7 @@
 
 set -e
 
-echo "🚀 Bootstrapping Ambient Scribe Development Environment"
+echo "Bootstrapping Ambient Scribe Development Environment"
 echo "======================================================"
 
 # Colors for output
@@ -104,9 +104,14 @@ setup_environment() {
 create_directories() {
     log_info "Creating necessary directories..."
     
-    mkdir -p uploads
-    mkdir -p logs
-    mkdir -p backups
+    for dir in apps/api/uploads apps/api/logs; do
+        if [ -d "$dir" ]; then
+            log_info "Directory already exists: $dir"
+        else
+            mkdir -p "$dir"
+            log_success "Created directory: $dir"
+        fi
+    done
     
     log_success "Directories created"
 }
