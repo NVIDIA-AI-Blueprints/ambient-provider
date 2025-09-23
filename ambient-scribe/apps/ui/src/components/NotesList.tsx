@@ -157,14 +157,14 @@ export function NotesList({ currentNoteId, onNoteSelect, onNewNote, onRefreshRea
     return (
       <div className="p-4">
         <div className="flex items-center space-x-2 mb-4">
-          <FileText className="h-5 w-5 text-primary" />
-          <h2 className="text-lg font-medium text-gray-900">Previous Notes</h2>
+          <FileText className="h-5 w-5 text-brand" />
+          <h2 className="text-lg font-medium text-primary">Previous Notes</h2>
         </div>
         <div className="space-y-2">
           {[...Array(3)].map((_, i) => (
-            <div key={i} className="bg-gray-100 rounded-lg p-3 animate-pulse">
-              <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
-              <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+            <div key={i} className="bg-surface-sunken rounded-lg p-3 animate-pulse">
+              <div className="h-4 bg-surface-base rounded w-3/4 mb-2"></div>
+              <div className="h-3 bg-surface-base rounded w-1/2"></div>
             </div>
           ))}
         </div>
@@ -176,17 +176,17 @@ export function NotesList({ currentNoteId, onNoteSelect, onNewNote, onRefreshRea
     return (
       <div className="p-4">
         <div className="flex items-center space-x-2 mb-4">
-          <FileText className="h-5 w-5 text-primary" />
-          <h2 className="text-lg font-medium text-gray-900">Previous Notes</h2>
+          <FileText className="h-5 w-5 text-brand" />
+          <h2 className="text-lg font-medium text-primary">Previous Notes</h2>
         </div>
-        <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-          <div className="flex items-center space-x-2 text-red-800">
+        <div className="bg-accent-red-subtle border border-accent-red rounded-lg p-3">
+          <div className="flex items-center space-x-2 text-accent-red">
             <AlertCircle className="h-4 w-4" />
             <span className="text-sm">{error}</span>
           </div>
           <button
             onClick={loadNotesAndTranscripts}
-            className="mt-2 text-sm text-red-600 hover:text-red-800 underline"
+            className="mt-2 text-sm text-accent-red hover:text-accent-red-hover underline"
           >
             Try again
           </button>
@@ -200,13 +200,13 @@ export function NotesList({ currentNoteId, onNoteSelect, onNewNote, onRefreshRea
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center space-x-2">
-          <FileText className="h-5 w-5 text-primary" />
-          <h2 className="text-lg font-medium text-gray-900">Previous Notes</h2>
+          <FileText className="h-5 w-5 text-brand" />
+          <h2 className="text-lg font-medium text-primary">Previous Notes</h2>
         </div>
         <div className="flex items-center space-x-2">
           <button
             onClick={onNewNote}
-            className="flex items-center space-x-1 text-sm text-primary hover:text-primary/80 font-medium"
+            className="flex items-center space-x-1 text-sm text-brand hover:text-brand-hover font-medium"
           >
             <Plus className="h-4 w-4" />
             <span>New</span>
@@ -217,10 +217,10 @@ export function NotesList({ currentNoteId, onNoteSelect, onNewNote, onRefreshRea
       {/* Notes List */}
       <div className="space-y-2 max-h-80 overflow-y-auto">
         {notesWithTranscripts.length === 0 ? (
-          <div className="text-center py-8 text-gray-500">
-            <FileText className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+          <div className="text-center py-8 text-secondary">
+            <FileText className="h-8 w-8 mx-auto mb-2 text-subtle" />
             <p className="text-sm">No notes yet</p>
-            <p className="text-xs text-gray-400">Generate your first note to see it here</p>
+            <p className="text-xs text-subtle">Generate your first note to see it here</p>
           </div>
         ) : (
           notesWithTranscripts.map(({ note, transcript, isLocked }) => (
@@ -229,15 +229,15 @@ export function NotesList({ currentNoteId, onNoteSelect, onNewNote, onRefreshRea
               onClick={() => transcript && onNoteSelect(note, transcript)}
               className={`w-full text-left p-3 rounded-lg border transition-colors ${
                 currentNoteId === note.id
-                  ? 'bg-blue-50 border-blue-200 shadow-sm'
-                  : 'bg-white border-gray-200 hover:bg-gray-50'
+                  ? 'bg-accent-blue-subtle border-accent-blue shadow-sm'
+                  : 'bg-surface-raised border-base hover:bg-surface-sunken'
               } ${!transcript ? 'opacity-50 cursor-not-allowed' : ''}`}
               disabled={!transcript}
             >
               <div className="flex items-start justify-between">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center space-x-2 mb-1">
-                    <span className="text-sm font-medium text-gray-900 truncate">
+                    <span className="text-sm font-medium text-primary truncate">
                       {note.title}
                     </span>
                     {isLocked && (
@@ -245,7 +245,7 @@ export function NotesList({ currentNoteId, onNoteSelect, onNewNote, onRefreshRea
                     )}
                   </div>
                   
-                  <div className="flex items-center space-x-3 text-xs text-gray-500">
+                  <div className="flex items-center space-x-3 text-xs text-secondary">
                     <div className="flex items-center space-x-1">
                       <Calendar className="h-3 w-3" />
                       <span>{formatRelativeTime(note.created_at)}</span>
@@ -258,13 +258,13 @@ export function NotesList({ currentNoteId, onNoteSelect, onNewNote, onRefreshRea
                   </div>
                   
                   {transcript && (
-                    <div className="mt-1 text-xs text-gray-400 truncate">
+                    <div className="mt-1 text-xs text-subtle truncate">
                       {transcript.filename} • {transcript.segments.length} segments
                     </div>
                   )}
                   
                   {!transcript && (
-                    <div className="mt-1 text-xs text-red-500">
+                    <div className="mt-1 text-xs text-accent-red">
                       Transcript not found
                     </div>
                   )}
@@ -272,7 +272,7 @@ export function NotesList({ currentNoteId, onNoteSelect, onNewNote, onRefreshRea
                 
                 <button
                   onClick={(e) => handleDeleteNote(note.id!, e)}
-                  className="flex-shrink-0 p-1 text-gray-400 hover:text-red-500 rounded"
+                  className="flex-shrink-0 p-1 text-secondary hover:text-accent-red rounded"
                   title="Delete note"
                 >
                   <Trash2 className="h-3 w-3" />

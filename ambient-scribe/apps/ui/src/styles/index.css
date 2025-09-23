@@ -2,78 +2,56 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 142 71% 45%;
-    --primary-foreground: 355.7 100% 97.3%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222.2 84% 4.9%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96%;
-    --accent-foreground: 222.2 84% 4.9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 142 71% 45%;
-    --radius: 0.5rem;
-  }
-
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 142 71% 45%;
-    --primary-foreground: 222.2 84% 4.9%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 142 71% 45%;
-  }
-}
+/* Custom CSS variables are now replaced by KUI theme variables */
+/* KUI automatically provides comprehensive theme variables for light/dark modes */
 
 @layer base {
   * {
-    @apply border-border;
+    @apply border-base;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-surface-base text-primary;
   }
 }
 
 /* TipTap Editor Styles */
 @layer base {
   .ProseMirror {
-    @apply prose prose-sm max-w-none focus:outline-none;
+    @apply prose prose-sm max-w-none focus:outline-none text-primary;
     min-height: 300px;
+  }
+  
+  /* Override prose default colors for better contrast */
+  .ProseMirror p {
+    @apply text-primary;
+  }
+  
+  .ProseMirror strong {
+    @apply text-primary font-semibold;
+  }
+  
+  .ProseMirror em {
+    @apply text-primary;
+  }
+  
+  .ProseMirror ul,
+  .ProseMirror ol {
+    @apply text-primary;
+  }
+  
+  .ProseMirror li {
+    @apply text-primary;
   }
 }
 
 .ProseMirror h1,
 .ProseMirror h2,
 .ProseMirror h3 {
-  @apply font-semibold text-foreground;
+  @apply font-semibold text-primary;
 }
 
 .ProseMirror p.is-editor-empty:first-child::before {
-  @apply text-muted-foreground;
+  @apply text-secondary;
   content: attr(data-placeholder);
   float: left;
   height: 0;
@@ -82,11 +60,7 @@
 
 /* Citation styles */
 .timecode-link {
-  @apply inline-flex items-center rounded bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800 hover:bg-blue-200 cursor-pointer;
-}
-
-.dark .timecode-link {
-  @apply bg-blue-900 text-blue-200 hover:bg-blue-800;
+  @apply inline-flex items-center rounded bg-accent-blue-subtle px-2 py-1 text-xs font-semibold text-accent-blue cursor-pointer hover:bg-accent-blue-subtle hover:text-accent-blue;
 }
 
 /* Transcript styles */
@@ -95,23 +69,15 @@
 }
 
 .transcript-segment.speaker-1 {
-  @apply bg-blue-50 border-l-4 border-blue-400;
+  @apply bg-accent-blue-subtle border-l-4 border-accent-blue;
 }
 
 .transcript-segment.speaker-2 {
-  @apply bg-green-50 border-l-4 border-green-400;
-}
-
-.dark .transcript-segment.speaker-1 {
-  @apply bg-blue-900/20 border-blue-500;
-}
-
-.dark .transcript-segment.speaker-2 {
-  @apply bg-green-900/20 border-green-500;
+  @apply bg-accent-green-subtle border-l-4 border-accent-green;
 }
 
 .transcript-timestamp {
-  @apply text-xs text-muted-foreground cursor-pointer hover:text-primary;
+  @apply text-xs text-secondary cursor-pointer hover:text-brand;
 }
 
 /* Trace panel animations */
@@ -122,4 +88,20 @@
 /* Loading animations */
 .spinner {
   @apply inline-block animate-spin rounded-full border-2 border-solid border-current border-r-transparent;
+}
+
+/* Prose overrides for better contrast in trace panels */
+.prose-purple,
+.prose-purple * {
+  @apply text-primary !important;
+}
+
+.prose-green,
+.prose-green * {
+  @apply text-primary !important;
+}
+
+.prose-blue,
+.prose-blue * {
+  @apply text-primary !important;
 }

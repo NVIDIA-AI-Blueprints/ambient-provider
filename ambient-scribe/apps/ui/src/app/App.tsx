@@ -9,7 +9,9 @@ import { Toaster } from '@/components/Toaster'
 import { AudioPlayer, AudioPlayerRef } from '@/components/AudioPlayer'
 import AmbientScribeAPI from '@/lib/api'
 import { Transcript, TraceEvent, TemplateInfo, NoteResponse } from '@/lib/schema'
-import { Stethoscope, FileText, Mic, Volume2, FolderOpen } from 'lucide-react'
+import { Health, Document, Microphone, Soundwaves, Speaker, FolderOpen } from '@nv-brand-assets/react-icons-inline'
+import { AppBar, Button, Text, ThemeProvider } from '@kui/react'
+import { Volume2, FileText } from 'lucide-react'
 
 function App() {
   // Configuration - toggle between streaming and offline transcription
@@ -386,25 +388,21 @@ function App() {
     // Lock the current template for this transcript
     setLockedTemplates(prev => new Set([...prev, selectedTemplate]))
 
-    // Show generating state while preserving original template format
+    // Show generating state while preserving original template format for real-time updates
     try {
       // Try to get the template preview to preserve original formatting
       const preview = await AmbientScribeAPI.previewTemplate(selectedTemplate)
       if (preview?.rendered_content) {
-        // Replace content with generating messages while keeping the structure
-        const generatingNote = preview.rendered_content.replace(
-          /(?<=##[^\n]+\n)([^#]+?)(?=\n##|$)/g,
-          '\n*AI is analyzing your transcript for this section...*\n\n*Watch the traces panel on the right to see the reasoning process in real-time.*\n'
-        )
-        setNote(generatingNote)
+        // Keep the template structure intact for section-by-section updates
+        setNote(preview.rendered_content)
       } else {
         // Fallback to section-based approach if preview fails
         const info = templates.find(t => t.name === selectedTemplate)
         if (info) {
-          const generatingNote = (info.sections || [])
-            .map(s => `## ${s.charAt(0).toUpperCase() + s.slice(1)}\n\n*AI is analyzing your transcript for this section...*\n\n*Watch the traces panel on the right to see the reasoning process in real-time.*\n`)
+          const templateNote = (info.sections || [])
+            .map(s => `## ${s.charAt(0).toUpperCase() + s.slice(1)}\n\n*This section will be populated when you generate a note from your audio transcript.*\n`)
             .join('\n')
-          setNote(generatingNote)
+          setNote(templateNote)
         }
       }
     } catch (error) {
@@ -412,10 +410,10 @@ function App() {
       // Fallback to section-based approach
       const info = templates.find(t => t.name === selectedTemplate)
       if (info) {
-        const generatingNote = (info.sections || [])
-          .map(s => `## ${s.charAt(0).toUpperCase() + s.slice(1)}\n\n*AI is analyzing your transcript for this section...*\n\n*Watch the traces panel on the right to see the reasoning process in real-time.*\n`)
+        const templateNote = (info.sections || [])
+          .map(s => `## ${s.charAt(0).toUpperCase() + s.slice(1)}\n\n*This section will be populated when you generate a note from your audio transcript.*\n`)
           .join('\n')
-        setNote(generatingNote)
+        setNote(templateNote)
       }
     }
 
@@ -572,53 +570,52 @@ function App() {
   }
 
   return (
-    <div className="h-screen bg-gray-50 flex flex-col">
+    <ThemeProvider>
+      <div className="h-screen bg-surface-base text-primary flex flex-col">
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 shadow-sm flex-shrink-0">
-        <div className="h-16 px-6 flex items-center justify-between">
+      <AppBar
+        slotLeft={
           <div className="flex items-center space-x-3">
-            <Stethoscope className="h-8 w-8 text-primary" />
-            <div>
-              <h1 className="text-xl font-semibold text-gray-900">Ambient Scribe</h1>
-              <p className="text-sm text-gray-500">AI-Powered Medical Documentation</p>
+            <Health className="h-7 w-7 text-brand" />
+            <div className="flex flex-col leading-tight">
+              <Text kind="title/md" className="text-primary font-semibold leading-tight" style={{ lineHeight: '1.1' }}>Ambient Scribe</Text>
+              <Text kind="label/regular/xs" className="text-secondary leading-tight" style={{ lineHeight: '1.1' }}>AI-Powered Medical Documentation</Text>
             </div>
           </div>
-          
-          {/* Template Selector in Header */}
-          <div className="flex items-center space-x-4">
-            <div className="min-w-[300px]">
-              <TemplatePicker
-                templates={templates}
-                selectedTemplate={selectedTemplate}
-                onTemplateChange={(templateName) => {
-                  // Don't allow changing template if it's locked for current transcript
-                  if (isTemplateLockedForCurrentTranscript(templateName) || isTemplateLockedForCurrentTranscript(selectedTemplate)) {
-                    return
-                  }
-                  
-                  setSelectedTemplate(templateName)
-                  // If we're not generating, reset to template state to show new template
-                  if (!isGenerating) {
-                    setNoteState('template')
-                    setCurrentNoteId(null) // Clear current note when switching templates
-                  }
-                }}
-                compact={true}
-                disabled={isGenerating || Boolean(transcript && lockedTemplates.size > 0)}
-              />
-            </div>
+        }
+        slotRight={
+          <div className="min-w-[300px]">
+            <TemplatePicker
+              templates={templates}
+              selectedTemplate={selectedTemplate}
+              onTemplateChange={(templateName) => {
+                // Don't allow changing template if it's locked for current transcript
+                if (isTemplateLockedForCurrentTranscript(templateName) || isTemplateLockedForCurrentTranscript(selectedTemplate)) {
+                  return
+                }
+                
+                setSelectedTemplate(templateName)
+                // If we're not generating, reset to template state to show new template
+                if (!isGenerating) {
+                  setNoteState('template')
+                  setCurrentNoteId(null) // Clear current note when switching templates
+                }
+              }}
+              compact={true}
+              disabled={isGenerating || Boolean(transcript && lockedTemplates.size > 0)}
+            />
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {/* Main Layout */}
       <div className="flex-1 flex overflow-hidden">
         
         {/* Left Sidebar - Audio Toolbar */}
-        <aside className="w-80 bg-white border-r border-gray-200 flex-shrink-0">
+        <aside className="w-80 bg-surface-raised border-r border-base flex-shrink-0">
           <div className="h-full flex flex-col">
             {/* Notes List */}
-            <div className="border-b border-gray-200">
+            <div className="border-b border-base">
               <NotesList
                 currentNoteId={currentNoteId || undefined}
                 onNoteSelect={loadNoteSession}
@@ -630,10 +627,10 @@ function App() {
             </div>
             
             {/* Audio Section Header */}
-            <div className="p-4 border-b border-gray-200">
+            <div className="p-4 border-b border-base">
               <div className="flex items-center space-x-2 mb-3">
-                <Volume2 className="h-5 w-5 text-primary" />
-                <h2 className="text-lg font-medium text-gray-900">Current Audio</h2>
+                <Volume2 className="h-5 w-5 text-brand" />
+                <Text kind="title/sm" className="text-primary">Current Audio</Text>
               </div>
               
               {/* Audio Upload */}
@@ -649,18 +646,18 @@ function App() {
             <div className="flex-1 p-4">
               {transcript ? (
                 <div className="space-y-2">
-                  <div className="flex items-center space-x-2 text-sm text-gray-600 mb-3">
+                  <div className="flex items-center space-x-2 text-sm text-secondary mb-3">
                     <FolderOpen className="h-4 w-4" />
                     <span>Current Audio</span>
                   </div>
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                  <div className="bg-accent-blue-subtle border border-accent-blue rounded-lg p-3">
                     <div className="flex items-start space-x-2">
-                      <Mic className="h-4 w-4 text-blue-600 mt-0.5" />
+                      <Microphone className="h-4 w-4 text-accent-blue mt-0.5" />
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900 truncate">
+                        <p className="text-sm font-medium text-primary truncate">
                           {transcript.filename || 'Audio File'}
                         </p>
-                        <p className="text-xs text-gray-500 mt-1">
+                        <p className="text-xs text-secondary mt-1">
                           {transcript.duration ? `${Math.round(transcript.duration)}s` : ''} • 
                           {transcript.segments.length} segments
                         </p>
@@ -669,29 +666,32 @@ function App() {
                   </div>
                 </div>
               ) : (
-                <div className="text-center text-gray-500 mt-8">
-                  <Mic className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+                <div className="text-center text-secondary mt-8">
+                  <Microphone className="h-8 w-8 mx-auto mb-2 text-subtle" />
                   <p className="text-sm">No audio uploaded</p>
-                  <p className="text-xs text-gray-400">Upload an audio file to get started</p>
+                  <p className="text-xs text-subtle">Upload an audio file to get started</p>
                 </div>
               )}
               
               {/* Generate Button */}
               <div className="mt-6">
-                <button
+                <Button
                   onClick={handleGenerateNote}
                   disabled={!transcript || isTranscribing || isGenerating || isCurrentSessionGenerated()}
-                  className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
+                  kind="primary"
+                  color="brand"
+                  size="large"
+                  className="w-full"
                 >
                   {isTranscribing ? 'Transcribing Audio...' :
                    isGenerating ? 'Generating Note...' : 
                    isCurrentSessionGenerated() ? 'Note Already Generated' :
                    'Generate Medical Note'}
-                </button>
+                </Button>
                 
                 {isCurrentSessionGenerated() && (
-                  <p className="mt-2 text-xs text-gray-500 text-center">
-                    Switch to a different template or upload new audio to generate another note
+                  <p className="mt-2 text-xs text-secondary text-center">
+                    Upload a new audio file to generate another note
                   </p>
                 )}
               </div>
@@ -700,47 +700,47 @@ function App() {
         </aside>
 
         {/* Center - Note Editor */}
-        <main className="flex-1 flex flex-col bg-white shadow-sm">
-          <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-gray-50">
+        <main className="flex-1 flex flex-col bg-surface-base shadow-sm">
+          <div className="flex items-center justify-between p-4 border-b border-base bg-surface-raised">
             <div className="flex items-center space-x-3">
-              <FileText className="h-5 w-5 text-primary" />
+              <FileText className="h-5 w-5 text-brand" />
               <div>
-                <h2 className="text-lg font-medium text-gray-900">Medical Note</h2>
+                <Text kind="title/sm" className="text-primary">Medical Note</Text>
                 {/* Status indicator */}
                 <div className="flex items-center space-x-2 mt-1">
                   {noteState === 'empty' && (
-                    <span className="text-xs text-gray-500 flex items-center space-x-1">
-                      <span className="w-2 h-2 bg-gray-400 rounded-full"></span>
+                    <span className="text-xs text-secondary flex items-center space-x-1">
+                      <span className="w-2 h-2 bg-subtle rounded-full"></span>
                       <span>No audio uploaded</span>
                     </span>
                   )}
                   {noteState === 'template' && !isTranscribing && !transcript && (
-                    <span className="text-xs text-blue-600 flex items-center space-x-1">
-                      <span className="w-2 h-2 bg-blue-500 rounded-full"></span>
+                    <span className="text-xs text-accent-blue flex items-center space-x-1">
+                      <span className="w-2 h-2 bg-accent-blue rounded-full"></span>
                       <span>Ready to transcribe</span>
                     </span>
                   )}
                   {noteState === 'template' && !isTranscribing && transcript && (
-                    <span className="text-xs text-green-600 flex items-center space-x-1">
-                      <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                    <span className="text-xs text-accent-green flex items-center space-x-1">
+                      <span className="w-2 h-2 bg-accent-green rounded-full"></span>
                       <span>Ready to generate</span>
                     </span>
                   )}
                   {isTranscribing && (
-                    <span className="text-xs text-orange-600 flex items-center space-x-1">
-                      <span className="w-2 h-2 bg-orange-500 rounded-full animate-pulse"></span>
+                    <span className="text-xs text-accent-yellow flex items-center space-x-1">
+                      <span className="w-2 h-2 bg-accent-yellow rounded-full animate-pulse"></span>
                       <span>Transcribing audio...</span>
                     </span>
                   )}
                   {noteState === 'generating' && (
-                    <span className="text-xs text-green-600 flex items-center space-x-1">
-                      <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                    <span className="text-xs text-accent-green flex items-center space-x-1">
+                      <span className="w-2 h-2 bg-accent-green rounded-full animate-pulse"></span>
                       <span>Generating note...</span>
                     </span>
                   )}
                   {noteState === 'complete' && (
-                    <span className="text-xs text-green-700 flex items-center space-x-1">
-                      <span className="w-2 h-2 bg-green-600 rounded-full"></span>
+                    <span className="text-xs text-brand flex items-center space-x-1">
+                      <span className="w-2 h-2 bg-brand rounded-full"></span>
                       <span>Note completed</span>
                     </span>
                   )}
@@ -749,15 +749,16 @@ function App() {
             </div>
             
             {note && (
-              <button
+              <Button
                 onClick={() => {
                   navigator.clipboard.writeText(note)
                   // Could add toast notification here
                 }}
-                className="text-sm text-primary hover:text-primary/80 font-medium"
+                kind="tertiary"
+                size="small"
               >
                 Copy Note
-              </button>
+              </Button>
             )}
           </div>
           
@@ -772,7 +773,7 @@ function App() {
         </main>
 
         {/* Right Sidebar - Audio Player, Transcript and Traces */}
-        <aside className="w-96 bg-gray-50 border-l border-gray-200 flex-shrink-0">
+        <aside className="w-96 bg-surface-sunken border-l border-base flex-shrink-0">
           <div className="h-full flex flex-col gap-4 p-4">
             {/* Audio Player - Always visible with fixed height */}
             <div className="h-40 flex-shrink-0">
@@ -811,7 +812,8 @@ function App() {
 
       {/* Toast Notifications */}
       <Toaster />
-    </div>
+      </div>
+    </ThemeProvider>
   )
 }
 
