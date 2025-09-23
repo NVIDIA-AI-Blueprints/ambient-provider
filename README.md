@@ -267,7 +267,14 @@ The dataset example used in this workflow can be obtained from [Hugging Face](ht
    - Save for future reference
    - Export in various formats
 
+## How to Convert Between Streaming and Offline Transcription
+#TODO
+
 ## Advanced Features
+
+### Customize Riva Deployment
+
+#TODO talk about word boosting
 
 ### Template Customization
 
