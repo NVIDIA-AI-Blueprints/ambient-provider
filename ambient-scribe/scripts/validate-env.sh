@@ -29,7 +29,7 @@ if [[ "$RIVA_URI" == "localhost:50051" ]]; then
 fi
 
 # Test RIVA connectivity (if not localhost)
-if [[ "$RIVA_URI" != "localhost:50051" && "$RIVA_URI" != "host.docker.internal:50051" ]]; then
+if [[ "$RIVA_URI" != "localhost:50051" && "$RIVA_URI" != "parakeet-nim:50051" ]]; then
     echo "Testing RIVA connectivity..."
     HOST=$(echo "$RIVA_URI" | cut -d: -f1)
     PORT=$(echo "$RIVA_URI" | cut -d: -f2)
