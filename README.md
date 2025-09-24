@@ -154,7 +154,7 @@ export CONTAINER_ID=parakeet-1-1b-ctc-en-us
 export NIM_TAGS_SELECTOR="name=parakeet-1-1b-ctc-en-us,mode=all"
 
 # Launch the NIM container
-docker run -it --rm --name=$CONTAINER_ID \
+docker run -d --rm --name=$CONTAINER_ID \
    --runtime=nvidia \
    --gpus '"device=0"' \
    --shm-size=8GB \
@@ -207,6 +207,9 @@ The dataset example used in this workflow can be obtained from [Hugging Face](ht
    # Edit the API configuration
    nano apps/api/.env
    ```
+
+   #TODO edit these variables to change
+   #Clarify nvidia and ngc api key, make consistent
    
    Required settings:
    ```bash

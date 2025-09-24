@@ -19,13 +19,9 @@ if grep -q "your_nvidia_api_key_here" "$ENV_FILE"; then
     exit 1
 fi
 
-if grep -q "your_openai_api_key_here" "$ENV_FILE"; then
-    echo "WARNING: OPENAI_API_KEY is still a placeholder"
-fi
-
 # Check RIVA URI
 RIVA_URI=$(grep "RIVA_URI=" "$ENV_FILE" | cut -d= -f2)
-echo "📡 RIVA URI: $RIVA_URI"
+echo "RIVA URI: $RIVA_URI"
 
 if [[ "$RIVA_URI" == "localhost:50051" ]]; then
     echo "WARNING: RIVA_URI is set to localhost, which won't work in Docker"
@@ -33,7 +29,7 @@ if [[ "$RIVA_URI" == "localhost:50051" ]]; then
 fi
 
 # Test RIVA connectivity (if not localhost)
-if [[ "$RIVA_URI" != "localhost:50051" ]]; then
+if [[ "$RIVA_URI" != "localhost:50051" && "$RIVA_URI" != "host.docker.internal:50051" ]]; then
     echo "Testing RIVA connectivity..."
     HOST=$(echo "$RIVA_URI" | cut -d: -f1)
     PORT=$(echo "$RIVA_URI" | cut -d: -f2)
@@ -47,4 +43,4 @@ if [[ "$RIVA_URI" != "localhost:50051" ]]; then
     fi
 fi
 
-echo "✅ Environment validation complete!"
+echo "Environment validation complete!"
