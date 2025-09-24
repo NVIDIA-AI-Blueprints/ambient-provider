@@ -1,7 +1,11 @@
 """Autocomplete suggestions service for note editing."""
 import re
 from typing import List, Optional, Set
-from openai import AsyncOpenAI
+try:
+    from openai import AsyncOpenAI
+    HAS_OPENAI = True
+except ImportError:
+    HAS_OPENAI = False
 
 from ambient_scribe.models import Transcript
 from ambient_scribe.deps import Settings
@@ -108,8 +112,8 @@ async def get_autocomplete_suggestions(
         context_matches = _get_context_based_suggestions(prefix_lower, context, max_suggestions // 3)
         suggestions.extend(context_matches)
     
-    # 4. AI-powered suggestions (if OpenAI is available)
-    if settings and settings.openai_api_key and len(suggestions) < max_suggestions:
+    # 4. AI-powered suggestions (if NVIDIA API is available)
+    if settings and settings.nvidia_api_key and len(suggestions) < max_suggestions:
         try:
             ai_matches = await _get_ai_powered_suggestions(
                 prefix, context, transcript, settings, max_suggestions - len(suggestions)
@@ -218,8 +222,14 @@ async def _get_ai_powered_suggestions(
     settings: Settings,
     max_suggestions: int
 ) -> List[str]:
-    """Get AI-powered suggestions using OpenAI."""
-    client = AsyncOpenAI(api_key=settings.openai_api_key)
+    """Get AI-powered suggestions using NVIDIA API."""
+    if not HAS_OPENAI:
+        return []
+    
+    client = AsyncOpenAI(
+        api_key=settings.nvidia_api_key,
+        base_url=settings.openai_base_url
+    )
     
     # Build prompt for AI suggestions
     prompt_parts = [
@@ -241,7 +251,7 @@ async def _get_ai_powered_suggestions(
     
     try:
         response = await client.chat.completions.create(
-            model="gpt-3.5-turbo",
+            model=settings.llm_model,
             messages=[
                 {"role": "system", "content": "You are a medical assistant helping with clinical note completion."},
                 {"role": "user", "content": prompt}
@@ -266,7 +276,7 @@ async def _get_ai_powered_suggestions(
             return suggestions[:max_suggestions]
     
     except Exception as e:
-        print(f"OpenAI suggestion error: {e}")
+        print(f"AI suggestion error: {e}")
         return []
     
     return []

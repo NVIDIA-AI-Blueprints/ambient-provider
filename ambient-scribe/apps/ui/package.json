@@ -11,6 +11,9 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,css,md}\""
   },
   "dependencies": {
+    "@kui/foundations": "^0.403.0",
+    "@kui/react": "^0.402.1",
+    "@nv-brand-assets/react-icons-inline": "^3.8.0",
     "@radix-ui/primitive": "^1.0.1",
     "@radix-ui/react-collapsible": "^1.0.3",
     "@radix-ui/react-dialog": "^1.0.5",

@@ -34,8 +34,8 @@ export function AudioDropzone({ onFileUpload, isUploading = false, compact = fal
       className={`
         border-2 border-dashed rounded-lg text-center transition-colors
         ${compact ? 'p-4' : 'p-8'}
-        ${isDragActive && !disabled && !isUploading ? 'border-primary bg-primary/5' : 'border-gray-300'}
-        ${isUploading || disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-primary hover:bg-gray-50'}
+        ${isDragActive && !disabled && !isUploading ? 'border-brand bg-accent-blue-subtle' : 'border-base'}
+        ${isUploading || disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-brand hover:bg-surface-sunken'}
       `}
     >
       <input {...getInputProps()} />
@@ -43,24 +43,24 @@ export function AudioDropzone({ onFileUpload, isUploading = false, compact = fal
       <div className={`flex ${compact ? 'flex-row items-center space-x-3' : 'flex-col items-center space-y-4'}`}>
         {isUploading ? (
           <>
-            <Loader2 className={`text-primary animate-spin ${compact ? 'h-5 w-5' : 'h-12 w-12'}`} />
+            <Loader2 className={`text-brand animate-spin ${compact ? 'h-5 w-5' : 'h-12 w-12'}`} />
             <div className={compact ? 'text-left' : ''}>
-              <p className={`font-medium text-gray-900 ${compact ? 'text-sm' : 'text-lg'}`}>
+              <p className={`font-medium text-primary ${compact ? 'text-sm' : 'text-lg'}`}>
                 Transcribing audio...
               </p>
               {!compact && (
-                <p className="text-sm text-gray-500">This may take a few minutes</p>
+                <p className="text-sm text-secondary">This may take a few minutes</p>
               )}
             </div>
           </>
         ) : disabled ? (
           <>
-            <FileAudio className={`text-gray-300 ${compact ? 'h-5 w-5' : 'h-12 w-12'}`} />
+            <FileAudio className={`text-subtle ${compact ? 'h-5 w-5' : 'h-12 w-12'}`} />
             <div className={compact ? 'text-left' : ''}>
-              <p className={`font-medium text-gray-500 ${compact ? 'text-sm' : 'text-lg'}`}>
+              <p className={`font-medium text-secondary ${compact ? 'text-sm' : 'text-lg'}`}>
                 {compact ? 'Audio upload disabled' : 'Audio upload disabled'}
               </p>
-              <p className={`text-gray-400 ${compact ? 'text-xs' : 'text-sm'}`}>
+              <p className={`text-subtle ${compact ? 'text-xs' : 'text-sm'}`}>
                 {compact ? 'Click "New" to upload audio' : 'Click "New" button to start a new session and upload audio'}
               </p>
             </div>
@@ -68,16 +68,16 @@ export function AudioDropzone({ onFileUpload, isUploading = false, compact = fal
         ) : (
           <>
             {isDragActive ? (
-              <Upload className={`text-primary ${compact ? 'h-5 w-5' : 'h-12 w-12'}`} />
+              <Upload className={`text-brand ${compact ? 'h-5 w-5' : 'h-12 w-12'}`} />
             ) : (
-              <FileAudio className={`text-gray-400 ${compact ? 'h-5 w-5' : 'h-12 w-12'}`} />
+              <FileAudio className={`text-brand ${compact ? 'h-5 w-5' : 'h-12 w-12'}`} />
             )}
             
             <div className={compact ? 'text-left' : ''}>
-              <p className={`font-medium text-gray-900 ${compact ? 'text-sm' : 'text-lg'}`}>
+              <p className={`font-medium text-primary ${compact ? 'text-sm' : 'text-lg'}`}>
                 {isDragActive ? 'Drop audio file here' : compact ? 'Upload audio' : 'Upload audio file'}
               </p>
-              <p className={`text-gray-500 ${compact ? 'text-xs' : 'text-sm'}`}>
+              <p className={`text-secondary ${compact ? 'text-xs' : 'text-sm'}`}>
                 {compact ? 'MP3, WAV, M4A, FLAC, OGG' : 'Drag & drop or click to select • MP3, WAV, M4A, FLAC, OGG'}
               </p>
             </div>
