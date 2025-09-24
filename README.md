@@ -143,10 +143,62 @@ Authenticate with the NVIDIA Container Registry:
 echo "$NGC_API_KEY" | docker login nvcr.io --username '$oauthtoken' --password-stdin
 ```
 
-## NVIDIA NIM Deployment
+## Quick Start
+#### 1. **Clone the repository and setup the virtual environment**:
+   ```bash
+   git clone <repository-url>
+   cd ambientprovider
+   uv venv 
+   uv sync
+   cd ambient-scribe
+   ```
 
-### Launch Parakeet ASR NIM
-Deploy the Parakeet 1.1b English ASR model with speaker diarization support:
+#### 2. Download the medical conversation dataset. 
+The dataset example used in this workflow can be obtained from [Hugging Face](https://huggingface.co/datasets/yfyeung/medical) and consists of simulated patient-physician interactions. Download the dataset into a sub-directory called "dataset" that is parallel in scope to the ambient-scribe directory. Be sure to unzip the dataset
+
+#### 3. **Bootstrap the environment**:
+   ```bash
+   make bootstrap
+   ```
+   This command:
+   - Creates necessary directories
+   - Sets up environment files
+   - Validates dependencies
+
+
+#### 4. Deploy Riva and the Ambient Provider
+
+You have two options for deploying NVIDIA NIM:
+
+#### Option 1: RIVA Integrated with Docker Compose (Recommended)
+The easiest way is to use the built-in NIM profile that's integrated with the application:
+
+##### **Configure environment variables**:
+   ```bash
+   # Edit the API configuration
+   nano apps/api/.env
+   ```
+   
+   ```bash
+   # NVIDIA API Configuration (Required)
+   NVIDIA_API_KEY=your_nvidia_api_key_here
+   RIVA_URI=parakeet-nim:50051   
+   ```
+
+##### **Deploy the dev environment**:
+
+```bash
+# Development with local NIM
+make dev-nim
+```
+
+
+#### Option 2: Standalone NIM Deployment
+Deploy the Parakeet 1.1b English ASR model manually with speaker diarization support:
+
+This option is primarily if you intend to deploy the riva container on a spearate machine as your ambient provider. If you deploy riva outside of the docker network of ambient provider on the same machine, you may experience difficulties communicating between your riva and ambeint provider applications due to firewall rules. 
+
+##### On the separate machine
 
 ```bash
 # Set container configuration
@@ -167,8 +219,27 @@ docker run -d --rm --name=$CONTAINER_ID \
    nvcr.io/nim/nvidia/$CONTAINER_ID:latest
 ```
 
-### Verify NIM Deployment
-Check that the NIM container is running:
+##### **Configure environment variables**:
+   ```bash
+   # Edit the API configuration
+   nano apps/api/.env
+   ```
+   
+   ```bash
+   # NVIDIA API Configuration (Required)
+   NVIDIA_API_KEY=your_nvidia_api_key_here
+   RIVA_URI=<YOUR_RIVA_IP>:50051   
+   ```
+
+##### **Deploy the dev environment**:
+
+```bash
+# Development without local NIM
+make dev
+```
+
+##### Verify NIM Deployment
+Check on the machine with your Riva NIM that the NIM container is running:
 
 ```bash
 docker ps | grep parakeet
@@ -183,56 +254,13 @@ The NIM will be accessible at:
 - **HTTP API**: http://localhost:9000
 - **gRPC API**: localhost:50051
 
-## Dataset download
-The dataset example used in this workflow can be obtained from [Hugging Face](https://huggingface.co/datasets/yfyeung/medical) and consists of simulated patient-physician interactions. If running the application (ui_app.py), download the mp3 audio files to your local workstation. If exploring the [Jupyter notebook](./transcribe_audio_and_generate_note.ipynb), download the dataset into a sub-directory called "dataset" that is parallel in scope to the ambient-scribe directory.
 
-## Quick Start
-1. **Clone the repository**:
-   ```bash
-   git clone <repository-url>
-   cd ambientprovider/ambient-scribe
-   ```
 
-2. **Bootstrap the environment**:
-   ```bash
-   make bootstrap
-   ```
-   This command:
-   - Creates necessary directories
-   - Sets up environment files
-   - Validates dependencies
-
-3. **Configure environment variables**:
-   ```bash
-   # Edit the API configuration
-   nano apps/api/.env
-   ```
-
-   #TODO edit these variables to change
-   #Clarify nvidia and ngc api key, make consistent
-   
-   Required settings:
-   ```bash
-   # NVIDIA API Configuration (Required)
-   NVIDIA_API_KEY=your_nvidia_api_key_here
-   NIM_HTTP_API_PORT=9000
-   NIM_GRPC_API_PORT=50051
-   RIVA_URI=localhost:50051    # NIM gRPC endpoint for ASR
-   
-   # Application Settings
-   MAX_FILE_SIZE=100000000    # 100MB max file size
-   MAX_CONCURRENT_TRANSCRIPTIONS=3
-   ```
-
-4. **Start the development environment**:
-   ```bash
-   make dev
-   ```
-
-5. **Access the applications**:
+#### 5. **Access the applications**:
    - **UI**: http://localhost:5173
    - **API Documentation**: http://localhost:8000/api/docs
    - **Health Check**: http://localhost:8000/api/health
+
 
 # Using the Platform
 ![ambientprovider UI](images/ambient_provider_ui.png)
@@ -311,6 +339,8 @@ Sections: chief_complaint, history, examination, assessment, plan
 
 # Develop From Source
 
+Currently, running from source assumes you have a riva deployment url on your machine that you will point to directly in the .env file
+
 ## Install uv (if not already installed)
 
 ```bash
@@ -333,7 +363,6 @@ npm install
 ```
 
 ## Run Development Servers
-
 ```bash
 # API Server (from ambient-scribe root)
 make dev-api
@@ -348,14 +377,22 @@ make dev-ui
 
 ## Production Setup
 
-1. **Build production images**:
+####  1. **Build production images**:
    ```bash
    make build
    ```
 
-2. **Start production services**:
+#### 2. **Start production services**:
+   
+   **Option A: With external Riva (default)**:
    ```bash
    make up
+   ```
+   
+   **Option B: With local NIM container**:
+   ```bash
+   make up-nim
+   export RIVA_URI=parakeet-nim:50051
    ```
 
 ## Comprehensive Make Commands
@@ -366,6 +403,14 @@ make bootstrap    # Initialize the application
 make env         # Copy environment template
 make reset       # Clean and reinitialize everything
 
+# Development Commands
+make dev         # Start development environment (external Riva)
+make dev-nim     # Start development environment with local NIM
+make dev-logs    # Follow development logs
+make dev-logs-nim # Follow development logs (with NIM profile)
+make dev-down    # Stop development environment
+make dev-down-nim # Stop development environment (with NIM profile)
+
 # Development & Testing  
 make fmt         # Format code (API: black/isort, UI: prettier)
 make lint        # Run linters (API: ruff/mypy, UI: eslint)
@@ -373,9 +418,12 @@ make test        # Run tests for both API and UI
 
 # Production Management
 make build       # Build Docker images
-make up          # Start production environment  
+make up          # Start production environment (external Riva)
+make up-nim      # Start production environment with local NIM
 make down        # Stop production environment
+make down-nim    # Stop production environment (with NIM profile)
 make restart     # Restart production services
+make restart-nim # Restart production services (with NIM profile)
 
 # Monitoring & Debugging
 make logs        # View production logs
