@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useImperativeHandle, forwardRef } from 'react'
 import { Play, Pause, RotateCcw, Volume2, VolumeX } from 'lucide-react'
+import { Soundwaves } from '@nv-brand-assets/react-icons-inline'
 
 interface AudioPlayerProps {
   audioUrl: string | null
@@ -221,34 +222,53 @@ const AudioPlayer = forwardRef<AudioPlayerRef, AudioPlayerProps>(({ audioUrl, on
 
   if (!audioUrl) {
     return (
-      <div className={`bg-white border border-gray-200 rounded-lg shadow-sm h-full flex items-center justify-center ${className}`}>
-        <div className="text-center text-gray-500">
-          <Volume2 className="h-8 w-8 mx-auto mb-2 text-gray-300" />
-          <p className="text-sm">No audio file available</p>
-          <p className="text-xs text-gray-400 mt-1">Upload an audio file to enable playback</p>
+      <div className={`bg-surface-raised rounded-lg shadow h-full flex flex-col ${className}`}>
+        {/* Header */}
+        <div className="flex items-center justify-between p-4 border-b border-base flex-shrink-0">
+          <div className="flex items-center space-x-2">
+            <Soundwaves className="h-5 w-5 text-brand" />
+            <h3 className="text-sm font-medium text-primary">Audio Player</h3>
+          </div>
+        </div>
+        
+        {/* Empty State Content */}
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="text-center text-secondary">
+            <Volume2 className="h-8 w-8 mx-auto mb-2 text-brand" />
+            <p className="text-sm">No audio file available</p>
+            <p className="text-xs text-subtle">Upload an audio file to get started</p>
+          </div>
         </div>
       </div>
     )
   }
 
   return (
-    <div className={`bg-white border border-gray-200 rounded-lg shadow-sm h-full flex flex-col ${className}`}>
+    <div className={`bg-surface-raised rounded-lg shadow h-full flex flex-col ${className}`}>
       <audio ref={audioRef} preload="metadata" />
       
+      {/* Header */}
+      <div className="flex items-center justify-between p-4 border-b border-base flex-shrink-0">
+        <div className="flex items-center space-x-2">
+          <Soundwaves className="h-5 w-5 text-brand" />
+          <h3 className="text-sm font-medium text-primary">Audio Player</h3>
+        </div>
+      </div>
+      
       {/* Audio Player Content */}
-      <div className="flex-1 flex flex-col justify-center p-4">
+      <div className="flex-1 flex flex-col justify-center p-3">
         {/* Main Controls */}
-        <div className="flex items-center space-x-3 mb-3">
+        <div className="flex items-center space-x-2 mb-3">
         {/* Play/Pause Button */}
         <button
           onClick={togglePlayPause}
           disabled={isLoading}
-          className="flex-shrink-0 w-10 h-10 bg-primary hover:bg-primary/90 disabled:bg-gray-300 
-                     text-white rounded-full flex items-center justify-center transition-colors"
+          className="flex-shrink-0 w-10 h-10 bg-brand hover:bg-brand/90 disabled:bg-subtle 
+                     text-inverse rounded-full flex items-center justify-center transition-colors"
           title={isPlaying ? 'Pause' : 'Play'}
         >
           {isLoading ? (
-            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-inverse border-t-transparent rounded-full animate-spin" />
           ) : isPlaying ? (
             <Pause className="h-4 w-4" />
           ) : (
@@ -259,7 +279,7 @@ const AudioPlayer = forwardRef<AudioPlayerRef, AudioPlayerProps>(({ audioUrl, on
         {/* Reset Button */}
         <button
           onClick={resetAudio}
-          className="flex-shrink-0 w-8 h-8 text-gray-500 hover:text-gray-700 
+          className="flex-shrink-0 w-8 h-8 text-secondary hover:text-primary 
                      rounded flex items-center justify-center transition-colors"
           title="Reset to beginning"
         >
@@ -267,24 +287,26 @@ const AudioPlayer = forwardRef<AudioPlayerRef, AudioPlayerProps>(({ audioUrl, on
         </button>
 
         {/* Time Display */}
-        <div className="flex-shrink-0 text-sm text-gray-600 font-mono">
-          {formatTime(currentTime)} / {formatTime(duration)}
+        <div className="flex-shrink-0 text-xs text-secondary font-mono min-w-0">
+          <div className="truncate">
+            {formatTime(currentTime)} / {formatTime(duration)}
+          </div>
         </div>
       </div>
 
       {/* Progress Bar */}
       <div 
         ref={progressRef}
-        className="relative w-full h-2 bg-gray-200 rounded-full cursor-pointer mb-3"
+        className="relative w-full h-2 bg-surface-sunken rounded-full cursor-pointer mb-3"
         onClick={handleProgressClick}
       >
         <div 
-          className="absolute top-0 left-0 h-full bg-primary rounded-full transition-all duration-100"
+          className="absolute top-0 left-0 h-full bg-brand rounded-full transition-all duration-100"
           style={{ width: duration > 0 ? `${(currentTime / duration) * 100}%` : '0%' }}
         />
         <div 
-          className="absolute top-1/2 transform -translate-y-1/2 w-3 h-3 bg-primary 
-                     border-2 border-white rounded-full shadow-sm"
+          className="absolute top-1/2 transform -translate-y-1/2 w-3 h-3 bg-brand 
+                     border-2 border-surface-raised rounded-full shadow-sm"
           style={{ 
             left: duration > 0 ? `calc(${(currentTime / duration) * 100}% - 6px)` : '-6px',
             opacity: duration > 0 ? 1 : 0
@@ -293,14 +315,14 @@ const AudioPlayer = forwardRef<AudioPlayerRef, AudioPlayerProps>(({ audioUrl, on
       </div>
 
       {/* Secondary Controls */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         {/* Playback Speed */}
-        <div className="flex items-center space-x-2">
-          <span className="text-xs text-gray-500">Speed:</span>
+        <div className="flex items-center space-x-1 min-w-0">
+          <span className="text-xs text-secondary whitespace-nowrap">Speed:</span>
           <select
             value={playbackRate}
             onChange={(e) => setPlaybackRate(parseFloat(e.target.value))}
-            className="text-xs border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="text-xs bg-surface-sunken border border-base text-primary rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-brand/50 min-w-0"
           >
             {playbackSpeeds.map(speed => (
               <option key={speed} value={speed}>
@@ -311,10 +333,10 @@ const AudioPlayer = forwardRef<AudioPlayerRef, AudioPlayerProps>(({ audioUrl, on
         </div>
 
         {/* Volume Control */}
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-1 min-w-0">
           <button
             onClick={toggleMute}
-            className="text-gray-500 hover:text-gray-700 transition-colors"
+            className="text-secondary hover:text-primary transition-colors"
             title={isMuted ? 'Unmute' : 'Mute'}
           >
             {isMuted || volume === 0 ? (
@@ -330,9 +352,9 @@ const AudioPlayer = forwardRef<AudioPlayerRef, AudioPlayerProps>(({ audioUrl, on
             step="0.1"
             value={isMuted ? 0 : volume}
             onChange={handleVolumeChange}
-            className="w-16 h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer
+            className="w-12 h-1 bg-surface-sunken rounded-lg appearance-none cursor-pointer flex-shrink-0
                        slider:appearance-none slider:h-2 slider:w-2 slider:rounded-full 
-                       slider:bg-primary slider:cursor-pointer"
+                       slider:bg-brand slider:cursor-pointer"
             title="Volume"
           />
         </div>

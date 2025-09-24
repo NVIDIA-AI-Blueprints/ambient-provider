@@ -363,19 +363,19 @@ export function NoteEditor({
   }
 
   if (!editor) {
-    return <div className="animate-pulse bg-gray-100 h-64 rounded" />
+    return <div className="animate-pulse bg-surface-sunken h-64 rounded" />
   }
 
   return (
     <div className="relative h-full flex flex-col">
       {/* Toolbar */}
       {!isReadOnly && (
-        <div className="flex items-center space-x-1 p-2 border-b border-gray-200 bg-gray-50">
+        <div className="flex items-center space-x-1 p-2 border-b border-base bg-surface-raised">
           <div className="flex items-center space-x-1">
             <button
               onClick={() => editor.chain().focus().toggleBold().run()}
-              className={`p-2 rounded hover:bg-gray-200 ${
-                editor.isActive('bold') ? 'bg-gray-300' : ''
+              className={`p-2 rounded hover:bg-surface-sunken ${
+                editor.isActive('bold') ? 'bg-accent-blue-subtle text-accent-blue' : 'text-secondary'
               }`}
               title="Bold"
             >
@@ -384,8 +384,8 @@ export function NoteEditor({
             
             <button
               onClick={() => editor.chain().focus().toggleItalic().run()}
-              className={`p-2 rounded hover:bg-gray-200 ${
-                editor.isActive('italic') ? 'bg-gray-300' : ''
+              className={`p-2 rounded hover:bg-surface-sunken ${
+                editor.isActive('italic') ? 'bg-accent-blue-subtle text-accent-blue' : 'text-secondary'
               }`}
               title="Italic"
             >
@@ -393,13 +393,13 @@ export function NoteEditor({
             </button>
           </div>
 
-          <div className="w-px h-6 bg-gray-300" />
+          <div className="w-px h-6 bg-base" />
 
           <div className="flex items-center space-x-1">
             <button
               onClick={() => editor.chain().focus().toggleBulletList().run()}
-              className={`p-2 rounded hover:bg-gray-200 ${
-                editor.isActive('bulletList') ? 'bg-gray-300' : ''
+              className={`p-2 rounded hover:bg-surface-sunken ${
+                editor.isActive('bulletList') ? 'bg-accent-blue-subtle text-accent-blue' : 'text-secondary'
               }`}
               title="Bullet List"
             >
@@ -408,8 +408,8 @@ export function NoteEditor({
             
             <button
               onClick={() => editor.chain().focus().toggleOrderedList().run()}
-              className={`p-2 rounded hover:bg-gray-200 ${
-                editor.isActive('orderedList') ? 'bg-gray-300' : ''
+              className={`p-2 rounded hover:bg-surface-sunken ${
+                editor.isActive('orderedList') ? 'bg-accent-blue-subtle text-accent-blue' : 'text-secondary'
               }`}
               title="Ordered List"
             >
@@ -418,8 +418,8 @@ export function NoteEditor({
             
             <button
               onClick={() => editor.chain().focus().toggleBlockquote().run()}
-              className={`p-2 rounded hover:bg-gray-200 ${
-                editor.isActive('blockquote') ? 'bg-gray-300' : ''
+              className={`p-2 rounded hover:bg-surface-sunken ${
+                editor.isActive('blockquote') ? 'bg-accent-blue-subtle text-accent-blue' : 'text-secondary'
               }`}
               title="Quote"
             >
@@ -427,13 +427,13 @@ export function NoteEditor({
             </button>
           </div>
 
-          <div className="w-px h-6 bg-gray-300" />
+          <div className="w-px h-6 bg-base" />
 
           <div className="flex items-center space-x-1">
             <button
               onClick={() => editor.chain().focus().undo().run()}
               disabled={!editor.can().undo()}
-              className="p-2 rounded hover:bg-gray-200 disabled:opacity-50"
+              className="p-2 rounded hover:bg-surface-sunken disabled:opacity-50 text-secondary"
               title="Undo"
             >
               <Undo className="h-4 w-4" />
@@ -442,7 +442,7 @@ export function NoteEditor({
             <button
               onClick={() => editor.chain().focus().redo().run()}
               disabled={!editor.can().redo()}
-              className="p-2 rounded hover:bg-gray-200 disabled:opacity-50"
+              className="p-2 rounded hover:bg-surface-sunken disabled:opacity-50 text-secondary"
               title="Redo"
             >
               <Redo className="h-4 w-4" />
@@ -452,11 +452,11 @@ export function NoteEditor({
           {/* Timestamp Menu */}
           {normalizedTranscript && normalizedTranscript.segments.length > 0 && (
             <>
-              <div className="w-px h-6 bg-gray-300" />
+              <div className="w-px h-6 bg-base" />
               <div className="relative">
                 <button
                   onClick={openTimestampMenu}
-                  className="timestamp-button p-2 rounded hover:bg-gray-200 flex items-center space-x-1"
+                  className="timestamp-button p-2 rounded hover:bg-surface-sunken flex items-center space-x-1 text-secondary"
                   title="Insert Timestamp Reference"
                 >
                   <Clock className="h-4 w-4" />
@@ -469,7 +469,7 @@ export function NoteEditor({
           <div className="flex-1" />
 
           {/* Word count */}
-          <div className="text-xs text-gray-500">
+          <div className="text-xs text-secondary">
             {editor.storage.characterCount?.words() || 0} words
           </div>
         </div>
@@ -490,24 +490,12 @@ export function NoteEditor({
             className="prose prose-sm max-w-none p-4 focus:outline-none relative z-10"
           />
           
-          {/* Loading overlay - positioned to cover the entire scrollable editor area */}
+          {/* Subtle generating indicator - doesn't block content view */}
           {isReadOnly && (
-            <div 
-              className="absolute inset-0 bg-gray-50 bg-opacity-75 z-40"
-              style={{ 
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                minHeight: '100%'
-              }}
-            >
-              <div className="sticky top-1/2 flex items-center justify-center">
-                <div className="flex items-center space-x-2 text-gray-600">
-                  <div className="spinner h-4 w-4 border-2" />
-                  <span className="text-sm">Generating note...</span>
-                </div>
+            <div className="absolute top-2 right-2 z-20">
+              <div className="flex items-center space-x-2 bg-surface-raised border border-base rounded-lg px-3 py-1 shadow-sm">
+                <div className="spinner h-3 w-3 border-2" />
+                <span className="text-xs text-secondary">Generating...</span>
               </div>
             </div>
           )}
@@ -517,14 +505,14 @@ export function NoteEditor({
       {/* Timestamp Menu */}
       {showTimestampMenu && normalizedTranscript && normalizedTranscript.segments.length > 0 && (
         <div 
-          className="timestamp-menu absolute z-50 bg-white border border-gray-200 rounded-lg shadow-lg max-w-md"
+          className="timestamp-menu absolute z-50 bg-surface-raised border border-base rounded-lg shadow-lg max-w-md"
           style={{
             left: Math.min(timestampMenuPosition.x, window.innerWidth - 400),
             top: timestampMenuPosition.y + 10,
           }}
         >
           <div className="p-3">
-            <div className="text-xs text-gray-500 mb-3 flex items-center space-x-1">
+            <div className="text-xs text-secondary mb-3 flex items-center space-x-1">
               <Clock className="h-3 w-3" />
               <span>Insert Timestamp Reference</span>
             </div>
@@ -537,14 +525,14 @@ export function NoteEditor({
                   <button
                     key={index}
                     onClick={() => insertTimecode(segment.start, segment.text)}
-                    className="w-full text-left p-2 text-sm hover:bg-gray-100 rounded border-b border-gray-100 last:border-b-0"
+                    className="w-full text-left p-2 text-sm hover:bg-surface-sunken rounded border-b border-base last:border-b-0 text-primary"
                   >
                     <div className="flex items-start space-x-2">
-                      <span className="text-blue-600 font-mono text-xs min-w-fit bg-blue-50 px-1 py-0.5 rounded">
+                      <span className="text-accent-blue font-mono text-xs min-w-fit bg-accent-blue-subtle px-1 py-0.5 rounded">
                         {timecode}
                       </span>
                       <div className="flex-1 min-w-0">
-                        <div className="text-xs text-gray-500 mb-1">
+                        <div className="text-xs text-secondary mb-1">
                           {(() => {
                             if (!segment.speaker_tag) return 'Speaker 0'
                             if (normalizedTranscript?.speaker_roles?.[segment.speaker_tag]) {
@@ -576,7 +564,7 @@ export function NoteEditor({
       {/* Autocomplete Suggestions */}
       {showSuggestions && suggestions.length > 0 && (
         <div 
-          className="fixed z-50 bg-white border border-gray-200 rounded-lg shadow-lg"
+          className="fixed z-50 bg-surface-raised border border-base rounded-lg shadow-lg"
           style={{
             left: suggestionPosition.x,
             top: suggestionPosition.y,
@@ -586,7 +574,7 @@ export function NoteEditor({
           }}
         >
           <div className="p-2">
-            <div className="text-xs text-gray-500 mb-2">
+            <div className="text-xs text-secondary mb-2">
               <div className="flex items-center space-x-1 mb-1">
                 <Search className="h-3 w-3" />
                 <span>Suggestions</span>
@@ -602,8 +590,8 @@ export function NoteEditor({
                 onClick={() => applySuggestion(suggestion)}
                 className={`w-full text-left px-2 py-1 text-sm rounded transition-colors ${
                   index === selectedSuggestionIndex 
-                    ? 'bg-blue-100 text-blue-900' 
-                    : 'hover:bg-gray-100'
+                    ? 'bg-accent-blue-subtle text-accent-blue' 
+                    : 'hover:bg-surface-sunken text-primary'
                 }`}
               >
                 {suggestion}
@@ -615,13 +603,13 @@ export function NoteEditor({
 
       {/* Enhanced Timestamp Browser */}
       {normalizedTranscript && normalizedTranscript.segments.length > 0 && !isReadOnly && (
-        <div className="border-t border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50" data-timestamp-area>
+        <div className="border-t border-base bg-surface-sunken" data-timestamp-area>
           {/* Header with controls */}
-          <div className="flex items-center justify-between p-3 border-b border-blue-100">
+          <div className="flex items-center justify-between p-3 border-b border-base">
             <div className="flex items-center space-x-2">
-              <History className="h-4 w-4 text-blue-600" />
-              <span className="text-sm font-medium text-blue-900">Timestamp References</span>
-              <span className="text-xs text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full">
+              <History className="h-4 w-4 text-brand" />
+              <span className="text-sm font-medium text-primary">Timestamp References</span>
+              <span className="text-xs text-accent-blue bg-accent-blue-subtle px-2 py-0.5 rounded-full">
                 {normalizedTranscript.segments.length} segments
               </span>
             </div>
@@ -629,7 +617,7 @@ export function NoteEditor({
             <div className="flex items-center space-x-2">
               <button
                 onClick={() => setShowTimestampBrowser(!showTimestampBrowser)}
-                className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-md hover:bg-blue-700 transition-colors flex items-center space-x-1"
+                className="text-xs bg-brand text-inverse px-3 py-1.5 rounded-md hover:bg-brand/90 transition-colors flex items-center space-x-1"
               >
                 {showTimestampBrowser ? (
                   <>
@@ -652,19 +640,19 @@ export function NoteEditor({
           {showTimestampBrowser && (
             <div className="timestamp-browser">
               {/* Search and filter controls */}
-              <div className="p-3 bg-white border-b border-blue-100">
+              <div className="p-3 bg-surface-raised border-b border-accent-blue">
                 <div className="flex items-center space-x-3">
                   <div className="flex-1 relative">
-                    <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-brand" />
                     <input
                       type="text"
                       placeholder="Search transcript content..."
                       value={timestampFilter}
                       onChange={(e) => setTimestampFilter(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                      className="w-full pl-10 pr-4 py-2 border border-base rounded-lg focus:ring-2 focus:ring-brand focus:border-brand text-sm bg-surface-raised text-primary"
                     />
                   </div>
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-secondary">
                     {timestampFilter ? 
                       `${normalizedTranscript.segments.filter(seg => 
                         seg.text.toLowerCase().includes(timestampFilter.toLowerCase())
@@ -676,7 +664,7 @@ export function NoteEditor({
               </div>
 
               {/* Scrollable segment list */}
-              <div className="max-h-80 overflow-y-auto bg-white">
+              <div className="max-h-80 overflow-y-auto bg-surface-raised">
                 <div className="p-2 space-y-1">
                   {normalizedTranscript.segments
                     .filter(segment => 
@@ -711,8 +699,8 @@ export function NoteEditor({
                             
                             {/* Speaker info */}
                             <div className="flex-shrink-0 flex items-center space-x-1">
-                              <SpeakerIcon className="h-4 w-4 text-gray-400 group-hover:text-blue-500" />
-                              <span className="text-xs font-medium text-gray-600 group-hover:text-blue-700">
+                              <SpeakerIcon className="h-4 w-4 text-secondary group-hover:text-brand" />
+                              <span className="text-xs font-medium text-secondary group-hover:text-primary">
                                 {speakerLabel}
                               </span>
                             </div>
@@ -739,8 +727,8 @@ export function NoteEditor({
                 {timestampFilter && normalizedTranscript.segments.filter(seg => 
                   seg.text.toLowerCase().includes(timestampFilter.toLowerCase())
                 ).length === 0 && (
-                  <div className="p-6 text-center text-gray-500">
-                    <Search className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+                  <div className="p-6 text-center text-secondary">
+                    <Search className="h-8 w-8 mx-auto mb-2 text-subtle" />
                     <p className="text-sm">No segments match your search</p>
                     <p className="text-xs text-gray-400">Try different keywords</p>
                   </div>
@@ -748,8 +736,8 @@ export function NoteEditor({
               </div>
 
               {/* Footer with helpful info */}
-              <div className="p-3 bg-gray-50 border-t border-gray-200">
-                <div className="text-xs text-gray-600 flex items-center justify-between">
+              <div className="p-3 bg-surface-sunken border-t border-base">
+                <div className="text-xs text-secondary flex items-center justify-between">
                   <span>💡 Click any segment to insert timestamp with context</span>
                   <span>Total duration: {formatTimestamp(normalizedTranscript.segments[normalizedTranscript.segments.length - 1]?.end || 0)}</span>
                 </div>

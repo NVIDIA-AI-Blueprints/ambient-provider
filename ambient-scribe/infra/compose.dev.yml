@@ -5,12 +5,14 @@ services:
       dockerfile: infra/docker/api.Dockerfile
     ports:
       - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway" 
     env_file:
       - ../apps/api/.env
     environment:
       - DEBUG=true
       - NVIDIA_API_KEY=${NVIDIA_API_KEY}
-      - RIVA_URI=${RIVA_URI:-10.176.221.180:50051}
+      - RIVA_URI=${RIVA_URI:-host.docker.internal:50051}
       - STORAGE_BACKEND=local
       - UPLOAD_DIR=/app/uploads
       - TEMPLATES_DIR=/app/templates
@@ -51,7 +53,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
-
 
 networks:
   ambient-network:

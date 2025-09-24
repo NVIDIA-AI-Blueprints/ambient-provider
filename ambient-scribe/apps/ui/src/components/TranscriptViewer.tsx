@@ -207,45 +207,45 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
     switch (speakerTag) {
       case 0:
         return {
-          text: 'text-blue-700',
-          icon: 'text-blue-600',
-          badgeBg: 'bg-blue-100',
-          border: 'border-blue-200',
-          ring: 'ring-blue-300',
+          text: 'text-accent-blue',
+          icon: 'text-accent-blue',
+          badgeBg: 'bg-accent-blue-subtle',
+          border: 'border-accent-blue',
+          ring: 'ring-accent-blue',
         }
       case 1:
         return {
-          text: 'text-green-700',
-          icon: 'text-green-600',
-          badgeBg: 'bg-green-100',
-          border: 'border-green-200',
-          ring: 'ring-green-300',
+          text: 'text-accent-green',
+          icon: 'text-accent-green',
+          badgeBg: 'bg-accent-green-subtle',
+          border: 'border-accent-green',
+          ring: 'ring-accent-green',
         }
       case 2:
         return {
-          text: 'text-purple-700',
-          icon: 'text-purple-600',
-          badgeBg: 'bg-purple-100',
-          border: 'border-purple-200',
-          ring: 'ring-purple-300',
+          text: 'text-accent-purple',
+          icon: 'text-accent-purple',
+          badgeBg: 'bg-accent-purple-subtle',
+          border: 'border-accent-purple',
+          ring: 'ring-accent-purple',
         }
       case undefined:
       case null:
         // Neutral color for partial transcripts without speaker identification
         return {
-          text: 'text-slate-700',
-          icon: 'text-slate-600',
-          badgeBg: 'bg-slate-100',
-          border: 'border-slate-200',
-          ring: 'ring-slate-300',
+          text: 'text-secondary',
+          icon: 'text-secondary',
+          badgeBg: 'bg-surface-raised',
+          border: 'border-base',
+          ring: 'ring-base',
         }
       default:
         return {
-          text: 'text-gray-700',
-          icon: 'text-gray-600',
-          badgeBg: 'bg-gray-100',
-          border: 'border-gray-200',
-          ring: 'ring-gray-300',
+          text: 'text-primary',
+          icon: 'text-primary',
+          badgeBg: 'bg-surface-raised',
+          border: 'border-base',
+          ring: 'ring-base',
         }
     }
   }
@@ -258,21 +258,21 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
   // Show loading state only if we don't have any segments yet
   if (isLoading && (!transcript || transcript.segments.length === 0)) {
     return (
-      <div className="bg-white rounded-lg shadow h-full flex flex-col">
+      <div className="bg-surface-raised rounded-lg shadow h-full flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 flex-shrink-0">
+        <div className="flex items-center justify-between p-4 border-b border-base flex-shrink-0">
           <div className="flex items-center space-x-2">
-            <FileText className="h-5 w-5 text-primary" />
-            <h3 className="text-sm font-medium text-gray-900">Transcript</h3>
+            <FileText className="h-5 w-5 text-brand" />
+            <h3 className="text-sm font-medium text-primary">Transcript</h3>
           </div>
         </div>
         
         {/* Loading State Content */}
         <div className="flex-1 flex items-center justify-center p-6">
           <div className="text-center">
-            <Loader2 className="h-8 w-8 mx-auto mb-4 text-primary animate-spin" />
-            <p className="text-sm text-gray-600">Transcribing audio...</p>
-            <p className="text-xs text-gray-400">Real-time streaming transcription</p>
+            <Loader2 className="h-8 w-8 mx-auto mb-4 text-brand animate-spin" />
+            <p className="text-sm text-secondary">Transcribing audio...</p>
+            <p className="text-xs text-subtle">Real-time streaming transcription</p>
           </div>
         </div>
       </div>
@@ -281,21 +281,21 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
 
   if (!transcript) {
     return (
-      <div className="bg-white rounded-lg shadow h-full flex flex-col">
+      <div className="bg-surface-raised rounded-lg shadow h-full flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 flex-shrink-0">
+        <div className="flex items-center justify-between p-4 border-b border-base flex-shrink-0">
           <div className="flex items-center space-x-2">
-            <FileText className="h-5 w-5 text-primary" />
-            <h3 className="text-sm font-medium text-gray-900">Transcript</h3>
+            <FileText className="h-5 w-5 text-brand" />
+            <h3 className="text-sm font-medium text-primary">Transcript</h3>
           </div>
         </div>
         
         {/* Empty State Content */}
         <div className="flex-1 flex items-center justify-center p-6">
-          <div className="text-center text-gray-500">
-            <MessageSquare className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+          <div className="text-center text-secondary">
+            <MessageSquare className="h-8 w-8 mx-auto mb-2 text-brand" />
             <p className="text-sm">No transcript available</p>
-            <p className="text-xs text-gray-400">Upload an audio file to get started</p>
+            <p className="text-xs text-subtle">Upload an audio file to get started</p>
           </div>
         </div>
       </div>
@@ -306,21 +306,21 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
   const normalizedTranscript = normalizeTranscriptTimestamps(transcript)
 
   return (
-    <div className="bg-white rounded-lg shadow h-full flex flex-col relative">
+    <div className="bg-surface-raised rounded-lg shadow h-full flex flex-col relative">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-gray-200 flex-shrink-0">
+      <div className="flex items-center justify-between p-4 border-b border-base flex-shrink-0">
         <div className="flex items-center space-x-2">
-          <FileText className="h-5 w-5 text-primary" />
-          <h3 className="text-sm font-medium text-gray-900">Transcript</h3>
+          <FileText className="h-5 w-5 text-brand" />
+          <h3 className="text-sm font-medium text-primary">Transcript</h3>
           {isLoading && (
             <div className="flex items-center space-x-1">
-              <Loader2 className="h-3 w-3 text-green-600 animate-spin" />
-              <span className="text-xs text-green-600 font-medium">Live</span>
+              <Loader2 className="h-3 w-3 text-brand animate-spin" />
+              <span className="text-xs text-brand font-medium">Live</span>
             </div>
           )}
         </div>
         
-        <div className="flex items-center space-x-4 text-xs text-gray-500">
+        <div className="flex items-center space-x-4 text-xs text-secondary">
           {normalizedTranscript.duration && (
             <div className="flex items-center space-x-1">
               <Clock className="h-3 w-3" />
@@ -328,7 +328,7 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
             </div>
           )}
           {isLoading && (
-            <span className="text-green-400 font-medium">Streaming...</span>
+            <span className="text-brand font-medium">Streaming...</span>
           )}
         </div>
       </div>
@@ -349,7 +349,7 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
                   className={`
                     transcript-segment cursor-pointer transition-all duration-500
                     ${isSelected ? `ring-2 ${speakerClasses.ring}` : ''}
-                    ${isNew ? 'animate-pulse bg-green-50 border border-green-200 rounded-lg p-2' : 'p-2'}
+                    ${isNew ? 'animate-pulse bg-accent-green-subtle border border-accent-green rounded-lg p-2' : 'p-2'}
                   `}
                   onClick={() => handleSegmentClick(segment)}
                 >
@@ -363,7 +363,7 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
                     </div>
                     
                     <button
-                      className="transcript-timestamp flex items-center space-x-1 text-xs text-gray-500 hover:text-primary transition-colors"
+                      className="transcript-timestamp flex items-center space-x-1 text-xs text-secondary hover:text-primary transition-colors"
                       onClick={(e) => {
                         e.stopPropagation()
                         onSeekToTime?.(segment.start)
@@ -376,14 +376,14 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
                   </div>
 
                   {/* Segment Text */}
-                  <p className="text-sm text-gray-800 leading-relaxed">
+                  <p className="text-sm text-primary leading-relaxed">
                     {segment.text}
                   </p>
 
                   {/* Expanded Details */}
                   {isSelected && (
-                    <div className="mt-3 pt-3 border-t border-gray-100">
-                      <div className="grid grid-cols-2 gap-4 text-xs text-gray-500">
+                    <div className="mt-3 pt-3 border-t border-base">
+                      <div className="grid grid-cols-2 gap-4 text-xs text-secondary">
                         <div>
                           <span className="font-medium">Start:</span> {segment.start.toFixed(1)}s
                         </div>
@@ -454,16 +454,16 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
                     </div>
                   )
                 })()}
-                <div className="text-gray-500">
-                  <MessageSquare className="h-6 w-6 mx-auto mb-2 text-gray-300" />
+                <div className="text-secondary">
+                  <MessageSquare className="h-6 w-6 mx-auto mb-2 text-brand" />
                   <p className="text-xs">Listening for more speech...</p>
                 </div>
               </div>
             ) : (
-              <div className="text-gray-500">
-                <MessageSquare className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+              <div className="text-secondary">
+                <MessageSquare className="h-8 w-8 mx-auto mb-2 text-brand" />
                 <p className="text-sm">No segments found</p>
-                <p className="text-xs text-gray-400">The transcript appears to be empty</p>
+                <p className="text-xs text-subtle">The transcript appears to be empty</p>
               </div>
             )}
           </div>
@@ -472,8 +472,8 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
 
       {/* Footer */}
       {normalizedTranscript.filename && (
-        <div className="px-4 py-2 border-t border-gray-100 bg-gray-50 flex-shrink-0">
-          <p className="text-xs text-gray-500">
+        <div className="px-4 py-2 border-t border-base bg-surface-sunken flex-shrink-0">
+          <p className="text-xs text-secondary">
             Source: {normalizedTranscript.filename} • {normalizedTranscript.language}
           </p>
         </div>
@@ -488,7 +488,7 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
               setIsUserScrolling(false) // Reset scrolling state to resume auto-scroll
             }
           }}
-          className="absolute bottom-4 right-4 bg-primary text-white p-2 rounded-full shadow-lg hover:bg-primary/90 transition-colors z-10"
+          className="absolute bottom-4 right-4 bg-brand text-inverse p-2 rounded-full shadow-lg hover:bg-brand/90 transition-colors z-10"
           title="Scroll to latest transcript"
         >
           <ChevronDown className="h-4 w-4" />

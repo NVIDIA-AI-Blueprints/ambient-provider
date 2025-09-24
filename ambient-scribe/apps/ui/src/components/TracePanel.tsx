@@ -201,13 +201,13 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
   const getGroupIcon = (group: GroupedTrace) => {
     switch (group.status) {
       case 'error':
-        return <AlertCircle className="h-4 w-4 text-red-500" />
+        return <AlertCircle className="h-4 w-4 text-accent-red" />
       case 'completed':
-        return <CheckCircle2 className="h-4 w-4 text-green-500" />
+        return <CheckCircle2 className="h-4 w-4 text-accent-green" />
       case 'processing':
-        return <Loader2 className="h-4 w-4 text-blue-500 animate-spin" />
+        return <Loader2 className="h-4 w-4 text-accent-blue animate-spin" />
       default:
-        return <Activity className="h-4 w-4 text-gray-500" />
+        return <Activity className="h-4 w-4 text-brand" />
     }
   }
 
@@ -249,7 +249,7 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
       <div className="relative">
         <MarkdownRenderer content={displayedText} className="prose-blue" />
         {isStreaming && (
-          <span className="ml-1 inline-block w-2 h-4 bg-blue-500 animate-pulse rounded-sm opacity-75 absolute top-0 right-0"></span>
+          <span className="ml-1 inline-block w-2 h-4 bg-accent-blue animate-pulse rounded-sm opacity-75 absolute top-0 right-0"></span>
         )}
       </div>
     )
@@ -257,21 +257,21 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
 
   if (groupedTraces.length === 0 && !isGenerating) {
     return (
-      <div className="bg-white rounded-lg shadow h-full flex flex-col">
+      <div className="bg-surface-raised rounded-lg shadow h-full flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 flex-shrink-0">
+        <div className="flex items-center justify-between p-4 border-b border-base flex-shrink-0">
           <div className="flex items-center space-x-2">
-            <Activity className="h-5 w-5 text-primary" />
-            <h3 className="text-sm font-medium text-gray-900">Generation Progress</h3>
+            <Activity className="h-5 w-5 text-brand" />
+            <h3 className="text-sm font-medium text-primary">Generation Progress</h3>
           </div>
         </div>
         
         {/* Empty State Content */}
         <div className="flex-1 flex items-center justify-center p-6">
-          <div className="text-center text-gray-500">
-            <Activity className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+          <div className="text-center text-secondary">
+            <Activity className="h-8 w-8 mx-auto mb-2 text-brand" />
             <p className="text-sm">No processing traces yet</p>
-            <p className="text-xs text-gray-400">Generation traces will appear here</p>
+            <p className="text-xs text-subtle">Generation traces will appear here</p>
           </div>
         </div>
       </div>
@@ -279,23 +279,23 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
   }
 
   return (
-    <div className="bg-white rounded-lg shadow h-full flex flex-col">
+    <div className="bg-surface-raised rounded-lg shadow h-full flex flex-col">
       {/* Header */}
       <div 
         className="flex items-center justify-between p-4 border-b border-gray-200 flex-shrink-0"
       >
         <div className="flex items-center space-x-2">
-          <Activity className="h-5 w-5 text-primary" />
-          <h3 className="text-sm font-medium text-gray-900">
+          <Activity className="h-5 w-5 text-brand" />
+          <h3 className="text-sm font-medium text-primary">
             Generation Progress
           </h3>
           {isGenerating && (
-            <Loader2 className="h-4 w-4 text-primary animate-spin" />
+            <Loader2 className="h-4 w-4 text-brand animate-spin" />
           )}
         </div>
         
         {groupedTraces.length > 0 && (
-          <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
+          <span className="text-xs text-secondary bg-surface-sunken px-2 py-1 rounded">
             {groupedTraces.length} step{groupedTraces.length !== 1 ? 's' : ''}
           </span>
         )}
@@ -313,32 +313,32 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                   <div key={group.id} className="trace-item border border-gray-200 rounded-lg">
                     {/* Group header */}
                     <button
-                      className="w-full flex items-start space-x-3 text-sm p-3 hover:bg-gray-50 rounded-lg transition"
+                      className="w-full flex items-start space-x-3 text-sm p-3 hover:bg-surface-sunken rounded-lg transition"
                       onClick={() => setOpenTraceIndex(isOpen ? null : index)}
                       aria-expanded={isOpen}
                       aria-controls={`trace-panel-${index}`}
                     >
                       <div className="mt-0.5 flex items-center space-x-1">
                         {getGroupIcon(group)}
-                        <div className="text-gray-400">
+                        <div className="text-secondary">
                           {getCategoryIcon(group.category)}
                         </div>
                       </div>
                       <div className="flex-1 min-w-0 text-left">
                         <div className="flex items-center justify-between">
-                          <p className="text-gray-900 truncate pr-3 font-medium">{group.title}</p>
+                          <p className="text-primary truncate pr-3 font-medium">{group.title}</p>
                           <ChevronDown
-                            className={`h-4 w-4 text-gray-400 transform transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                            className={`h-4 w-4 text-secondary transform transition-transform ${isOpen ? 'rotate-180' : ''}`}
                           />
                         </div>
-                        <div className="mt-1 flex items-center gap-2 text-xs text-gray-500">
+                        <div className="mt-1 flex items-center gap-2 text-xs text-secondary">
                           <span className="inline-flex items-center gap-1">
                             <span
                               className={`inline-block h-1.5 w-1.5 rounded-full ${
-                                group.status === 'processing' ? 'bg-blue-500 animate-pulse' :
-                                group.status === 'completed' ? 'bg-green-500' :
-                                group.status === 'error' ? 'bg-red-500' :
-                                'bg-gray-300'
+                                group.status === 'processing' ? 'bg-accent-blue animate-pulse' :
+                                group.status === 'completed' ? 'bg-accent-green' :
+                                group.status === 'error' ? 'bg-accent-red' :
+                                'bg-subtle'
                               }`}
                               aria-hidden
                             />
@@ -356,11 +356,11 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                         
                         {/* Show streaming content in preview */}
                         {isCurrentlyStreaming && group.currentStreaming && (
-                          <div className="mt-2 text-xs text-blue-600 font-medium flex items-center space-x-2">
+                          <div className="mt-2 text-xs text-accent-blue font-medium flex items-center space-x-2">
                             <div className="flex space-x-1">
-                              <div className="w-1 h-1 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
-                              <div className="w-1 h-1 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
-                              <div className="w-1 h-1 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
+                              <div className="w-1 h-1 bg-accent-blue rounded-full animate-bounce" style={{animationDelay: '0ms'}}></div>
+                              <div className="w-1 h-1 bg-accent-blue rounded-full animate-bounce" style={{animationDelay: '150ms'}}></div>
+                              <div className="w-1 h-1 bg-accent-blue rounded-full animate-bounce" style={{animationDelay: '300ms'}}></div>
                             </div>
                             <span>
                               {group.currentStreaming.type === 'reasoning' ? 'Analyzing transcript...' : 'Generating content...'}
@@ -377,11 +377,11 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                         {/* Show reasoning section if available */}
                         {group.reasoning && (
                           <div>
-                            <div className="text-xs font-medium text-purple-700 mb-2 flex items-center space-x-1">
+                            <div className="text-xs font-medium text-accent-purple mb-2 flex items-center space-x-1">
                               <Brain className="w-3 h-3" />
                               <span>LLM Reasoning</span>
                             </div>
-                            <div className="text-sm bg-purple-50 border border-purple-200 rounded p-3">
+                            <div className="text-sm bg-accent-purple-subtle border border-accent-purple rounded p-3">
                               <MarkdownRenderer content={group.reasoning} className="prose-purple" />
                             </div>
                           </div>
@@ -390,11 +390,11 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                         {/* Show section content if available */}
                         {group.sectionContent && (
                           <div>
-                            <div className="text-xs font-medium text-green-700 mb-2 flex items-center space-x-1">
+                            <div className="text-xs font-medium text-accent-green mb-2 flex items-center space-x-1">
                               <FileText className="w-3 h-3" />
                               <span>Generated Content</span>
                             </div>
-                            <div className="text-sm bg-green-50 border border-green-200 rounded p-3">
+                            <div className="text-sm bg-accent-green-subtle border border-accent-green rounded p-3">
                               <MarkdownRenderer content={group.sectionContent} className="prose-green" />
                             </div>
                           </div>
@@ -407,7 +407,7 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                               <Brain className="w-3 h-3" />
                               <span>LLM {group.currentStreaming.type === 'reasoning' ? 'Reasoning' : 'Response'} (Live)</span>
                             </div>
-                            <div className="text-sm bg-blue-50 border border-blue-200 rounded p-3">
+                            <div className="text-sm bg-accent-blue-subtle border border-accent-blue rounded p-3">
                               <StreamingText 
                                 text={group.currentStreaming.text} 
                                 isStreaming={true} 
@@ -424,11 +424,11 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                               {/* Show section content if available */}
                               {latestEvent.metadata.section_content && (
                                 <div>
-                                  <div className="text-xs font-medium text-green-700 mb-2 flex items-center space-x-1">
+                                  <div className="text-xs font-medium text-accent-green mb-2 flex items-center space-x-1">
                                     <FileText className="w-3 h-3" />
                                     <span>Generated Content</span>
                                   </div>
-                                  <div className="text-sm bg-green-50 border border-green-200 rounded p-3">
+                                  <div className="text-sm bg-accent-green-subtle border border-accent-green rounded p-3">
                                     <MarkdownRenderer content={latestEvent.metadata.section_content} className="prose-green" />
                                   </div>
                                 </div>
@@ -437,11 +437,11 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                               {/* Show token usage if available */}
                               {latestEvent.metadata.usage && (
                                 <div>
-                                  <div className="text-xs font-medium text-gray-700 mb-2 flex items-center space-x-1">
+                                  <div className="text-xs font-medium text-primary mb-2 flex items-center space-x-1">
                                     <Zap className="w-3 h-3" />
                                     <span>Token Usage</span>
                                   </div>
-                                  <div className="text-xs bg-gray-50 border border-gray-200 rounded p-2">
+                                  <div className="text-xs bg-surface-sunken border border-base rounded p-2">
                                     <div className="grid grid-cols-3 gap-2">
                                       <div>Prompt: {latestEvent.metadata.usage.prompt_tokens || 0}</div>
                                       <div>Response: {latestEvent.metadata.usage.completion_tokens || 0}</div>
@@ -456,15 +456,15 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
                         
                         {/* Show detailed events (collapsed by default) */}
                         <details className="text-xs">
-                          <summary className="text-gray-600 cursor-pointer hover:text-gray-800 font-medium">
+                          <summary className="text-secondary cursor-pointer hover:text-primary font-medium">
                             View detailed events ({group.events.length})
                           </summary>
-                          <div className="mt-2 space-y-2 pl-4 border-l-2 border-gray-100">
+                          <div className="mt-2 space-y-2 pl-4 border-l-2 border-base">
                             {group.events.map((event, eventIndex) => (
-                              <div key={eventIndex} className="text-gray-600">
+                              <div key={eventIndex} className="text-secondary">
                                 <div className="font-medium">{event.event_type}</div>
-                                <div className="text-gray-500">{event.message}</div>
-                                <div className="text-gray-400">{formatTime(event.timestamp)}</div>
+                                <div className="text-secondary">{event.message}</div>
+                                <div className="text-subtle">{formatTime(event.timestamp)}</div>
                               </div>
                             ))}
                           </div>
@@ -476,7 +476,7 @@ export function TracePanel({ traces, isGenerating }: TracePanelProps) {
               })}
             </div>
           ) : (
-            <div className="p-4 text-center text-gray-500">
+            <div className="p-4 text-center text-secondary">
               <div className="flex items-center justify-center space-x-2">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 <span className="text-sm">Starting generation...</span>

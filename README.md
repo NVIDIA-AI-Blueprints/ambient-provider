@@ -10,7 +10,8 @@
   - [Prerequisites at a Glance](#prerequisites-at-a-glance)
   - [NGC Account](#ngc-account)
   - [HW Requirements](#hw-requirements)
-  - [NVIDIA Riva Setup](#nvidia-riva-setup)
+  - [Docker Installation](#docker-installation)
+  - [NVIDIA NIM Deployment](#nvidia-nim-deployment)
   - [Dataset Download](#dataset-download)
   - [Installation](#installation)
 - [Using the Platform](#using-the-platform)
@@ -25,7 +26,7 @@
 # Ambient Provider
 
 ## Summary
-Ambient Provider is a comprehensive platform that converts audio recordings of medical consultations into structured clinical notes. The system uses NVIDIA Riva for accurate speech recognition with speaker diarization, combined with reasoning large language models to generate medical documentation.
+Ambient Provider is a comprehensive platform that converts audio recordings of medical consultations into structured clinical notes. The system uses NVIDIA NIM (NVIDIA Inference Microservices) for accurate speech recognition with speaker diarization, combined with reasoning large language models to generate medical documentation.
 
 ## Key Capabilities
 - **Audio Transcription**: Upload audio files and get accurate transcripts with speaker identification
@@ -40,31 +41,56 @@ The platform consists of three main components working together:
 
 - **Frontend (React)**: Modern web interface for file upload, note editing, and real-time progress tracking
 - **Backend (FastAPI)**: Python API server handling transcription orchestration and note generation  
-- **External Services**: NVIDIA Riva for speech recognition and NVIDIA API Catalog for reasoning models
+- **External Services**: NVIDIA NIM for speech recognition and NVIDIA API Catalog for reasoning models
 
 
 
 
 # Getting Started
 There are two key components to this transcription workflow. 
-1) The Riva ASR transcription services with diarization 
+1) The NVIDIA NIM ASR transcription services with diarization (Parakeet model)
 2) The [llama-3.3-nemotron-super-49b-v1](https://build.nvidia.com/nvidia/llama-3_3-nemotron-super-49b-v1) reasoning model. 
 
-This getting started guide will help you set up the necessary hardware and api keys to be able to run the ambeint provider developer example.
+This getting started guide will help you set up the necessary hardware and api keys to be able to run the ambient provider developer example.
 
 ## Prerequisites at a Glance
 The bullet points below highlight an overview of the steps in this getting started guide:
 - **Setup NGC account**: Setting up account to download resources
 - **Ensure valid HW**: Confirm your system has the required HW
+- **Install Docker & NVIDIA Container Toolkit**: Enable GPU support for containers
+- **Deploy NIM**: Launch NVIDIA NIM for ASR and diarization
 - **Install SW**: Clone the repository and establish environment
-- **Install Riva**: Deploy Riva for ASR and diarization
 
-## NGC Account
+## NGC Authentication
 Setup an account on [NGC](https://ngc.nvidia.com) using the procedure in the [NGC user guide](https://docs.nvidia.com/ngc/gpu-cloud/ngc-user-guide/index.html). This is needed in order to obtain the necessary NGC API key credentials required to pull the [Riva Speech Skills SDK](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/riva/containers/riva-speech) container and access the cloud api endpoints.
 
-Once your NGC credentials and Cloud account is setup, obtain the NVIDIA_API_KEY to be able to access the [NVIDIA API catalog endpoints](https://build.nvidia.com) (AI Models, etc.). 
+Once your NGC credentials and Cloud account is setup, follow the deatils below to obtain the NGC_API_KEY to be able to access the [NVIDIA API catalog endpoints](https://build.nvidia.com) (AI Models, etc.). 
 
-## HW Requirements
+### Generate an API Key
+To access NGC resources, you need an NGC API key:
+
+1. Visit [NGC Personal Key Generation](https://org.ngc.nvidia.com/setup/personal-keys)
+2. Create a new API key
+3. Ensure "NGC Catalog" is selected from the "Services Included" dropdown
+4. Copy the generated API key
+
+### Export the API Key
+Make the NGC API key available to Docker:
+
+```bash
+# Export the API key (replace <value> with your actual key)
+export NGC_API_KEY=<value>
+
+# Make it persistent across sessions
+# For bash:
+echo "export NGC_API_KEY=<value>" >> ~/.bashrc
+
+# For zsh:
+echo "export NGC_API_KEY=<value>" >> ~/.zshrc
+```
+
+
+## Key Requirements
 1. **Hardware Requirements**:
    - NVIDIA GPU with 16GB+ VRAM (for NVIDIA Riva ie: NVIDIA RTX, T4, L4)
 
@@ -76,48 +102,91 @@ Once your NGC credentials and Cloud account is setup, obtain the NVIDIA_API_KEY 
    - NVIDIA API Key (from above)
    - Network access to NVIDIA Riva deployment
 
-## NVIDIA Riva Setup
-Currently, there are no Riva ASR NIMs available that support speaker diarization. The solution in the meantime is to stand up a Riva service using the SDK and access the ASR pipeline with the diarization accessory model via API. Assuming you have secured a server with a GPU, The instructions to stand up the Riva SDK can be found [here](https://docs.nvidia.com/deeplearning/riva/user-guide/docs/quick-start-guide/asr.html). 
+## Prepare Your Machine
 
-NVIDIA Riva is required for speech recognition and diarization. Here's a quick setup:
+### Docker
+Install [Docker](https://docs.docker.com/engine/install/) on your system.
 
-1. **Download Riva SDK**:
-   ```bash
-   wget https://catalog.ngc.nvidia.com/orgs/nvidia/teams/riva/resources/riva_quickstart
-   tar -xzf riva_quickstart_v2.19.0.tar.gz
-   cd riva_quickstart_v2.19.0
-   ```
+### NVIDIA Container Toolkit
+Install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html#installing-the-nvidia-container-toolkit) to enable GPU support in Docker containers.
 
-2. **Configure Riva** (edit `config.sh`):
-   ```bash
-   service_enabled_asr=true
-   service_enabled_nlp=false
-   service_enabled_tts=false
-   asr_acoustic_model=("parakeet_1.1b")
-   deploy_offline_diarizer=true
-   ```
+After installing the toolkit, follow the instructions in the Configure Docker section in the NVIDIA Container Toolkit [documentation.](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html#configuring-docker)
 
-3. **Start Riva services**:
-   ```bash
-   bash riva_init.sh
-   bash riva_start.sh
-   ```
 
-4. **Verify Riva is running**:
-   ```bash
-   docker ps -a | grep riva
-   ```
+### Verify Installation
+Test your setup with the following command:
 
-   You should see something like the following:
+```bash
+docker run --rm --runtime=nvidia --gpus all ubuntu nvidia-smi
+```
 
-    ```
-    680759c6ffad   nvcr.io/nvidia/riva/riva-speech:2.19.0                       "/opt/nvidia/nvidia_…"   3 hours ago   Up 3 hours                 0.0.0.0:50000->50000/tcp, :::50000->50000/tcp, 0.0.0.0:50051->50051/tcp, :::50051->50051/tcp, 0.0.0.0:32773->8000/tcp, :::32773->8000/tcp, 0.0.0.0:32772->8001/tcp, :::32772->8001/tcp, 0.0.0.0:32771->8002/tcp, :::32771->8002/tcp   riva-speech
-    ```
+This should produce output similar to:
+```
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 550.54.14              Driver Version: 550.54.14      CUDA Version: 12.4     |
+|-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA H100 80GB HBM3          On  |   00000000:1B:00.0 Off |                    0 |
+| N/A   36C    P0            112W /  700W |   78489MiB /  81559MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+```
+
+
+### Docker Login to NGC
+Authenticate with the NVIDIA Container Registry:
+
+```bash
+echo "$NGC_API_KEY" | docker login nvcr.io --username '$oauthtoken' --password-stdin
+```
+
+## NVIDIA NIM Deployment
+
+### Launch Parakeet ASR NIM
+Deploy the Parakeet 1.1b English ASR model with speaker diarization support:
+
+```bash
+# Set container configuration
+export CONTAINER_ID=parakeet-1-1b-ctc-en-us
+export NIM_TAGS_SELECTOR="name=parakeet-1-1b-ctc-en-us,mode=all"
+
+# Launch the NIM container
+docker run -d --rm --name=$CONTAINER_ID \
+   --runtime=nvidia \
+   --gpus '"device=0"' \
+   --shm-size=8GB \
+   -e NGC_API_KEY \
+   -e NIM_HTTP_API_PORT=9000 \
+   -e NIM_GRPC_API_PORT=50051 \
+   -p 9000:9000 \
+   -p 50051:50051 \
+   -e NIM_TAGS_SELECTOR \
+   nvcr.io/nim/nvidia/$CONTAINER_ID:latest
+```
+
+### Verify NIM Deployment
+Check that the NIM container is running:
+
+```bash
+docker ps | grep parakeet
+```
+
+You should see output similar to:
+```
+a1b2c3d4e5f6   nvcr.io/nim/nvidia/parakeet-1-1b-ctc-en-us:latest   "/opt/nvidia/nvidia_…"   2 minutes ago   Up 2 minutes   0.0.0.0:9000->9000/tcp, 0.0.0.0:50051->50051/tcp   parakeet-1-1b-ctc-en-us
+```
+
+The NIM will be accessible at:
+- **HTTP API**: http://localhost:9000
+- **gRPC API**: localhost:50051
 
 ## Dataset download
 The dataset example used in this workflow can be obtained from [Hugging Face](https://huggingface.co/datasets/yfyeung/medical) and consists of simulated patient-physician interactions. If running the application (ui_app.py), download the mp3 audio files to your local workstation. If exploring the [Jupyter notebook](./transcribe_audio_and_generate_note.ipynb), download the dataset into a sub-directory called "dataset" that is parallel in scope to the ambient-scribe directory.
 
-## Installation
+## Quick Start
 1. **Clone the repository**:
    ```bash
    git clone <repository-url>
@@ -138,12 +207,17 @@ The dataset example used in this workflow can be obtained from [Hugging Face](ht
    # Edit the API configuration
    nano apps/api/.env
    ```
+
+   #TODO edit these variables to change
+   #Clarify nvidia and ngc api key, make consistent
    
    Required settings:
    ```bash
    # NVIDIA API Configuration (Required)
    NVIDIA_API_KEY=your_nvidia_api_key_here
-   RIVA_URI=your-riva-server:50051
+   NIM_HTTP_API_PORT=9000
+   NIM_GRPC_API_PORT=50051
+   RIVA_URI=localhost:50051    # NIM gRPC endpoint for ASR
    
    # Application Settings
    MAX_FILE_SIZE=100000000    # 100MB max file size
@@ -196,7 +270,14 @@ The dataset example used in this workflow can be obtained from [Hugging Face](ht
    - Save for future reference
    - Export in various formats
 
+## How to Convert Between Streaming and Offline Transcription
+#TODO
+
 ## Advanced Features
+
+### Customize Riva Deployment
+
+#TODO talk about word boosting
 
 ### Template Customization
 
@@ -228,6 +309,40 @@ Sections: chief_complaint, history, examination, assessment, plan
 {{ plan or "No treatment plan documented" }}
 ```
 
+# Develop From Source
+
+## Install uv (if not already installed)
+
+```bash
+# Install uv (Python package manager)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+# Or on macOS: brew install uv
+```
+
+## Setup Virtual Environment
+
+```bash
+# Python API (requires Python 3.11+)
+uv venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+uv sync
+
+# Node.js UI (requires Node.js 18+)
+cd ../ui
+npm install
+```
+
+## Run Development Servers
+
+```bash
+# API Server (from ambient-scribe root)
+make dev-api
+# Runs on http://localhost:8000
+
+# UI Server (from ambient-scribe root) 
+make dev-ui
+# Runs on http://localhost:5173
+```
 
 # Production Deployment
 
@@ -243,13 +358,48 @@ Sections: chief_complaint, history, examination, assessment, plan
    make up
    ```
 
+## Comprehensive Make Commands
+
+```bash
+# Environment & Setup
+make bootstrap    # Initialize the application
+make env         # Copy environment template
+make reset       # Clean and reinitialize everything
+
+# Development & Testing  
+make fmt         # Format code (API: black/isort, UI: prettier)
+make lint        # Run linters (API: ruff/mypy, UI: eslint)
+make test        # Run tests for both API and UI
+
+# Production Management
+make build       # Build Docker images
+make up          # Start production environment  
+make down        # Stop production environment
+make restart     # Restart production services
+
+# Monitoring & Debugging
+make logs        # View production logs
+make logs-api    # View API logs only
+make logs-ui     # View UI logs only  
+make health      # Check service health
+make ps          # Show running containers
+make top         # Show container resource usage
+
+# Utilities
+make clean       # Clean up containers and volumes
+make backup      # Backup application data
+make shell-api   # Open shell in API container
+make shell-ui    # Open shell in UI container
+```
+
 # Troubleshooting
 ## Common Issues
 
-**Transcription fails with "Riva connection error"**:
-- Verify Riva server is running: `docker ps | grep riva`
-- Check network connectivity to Riva server
-- Ensure RIVA_URI is correctly configured
+**Transcription fails with "NIM connection error"**:
+- Verify NIM container is running: `docker ps | grep parakeet`
+- Check that NIM is accessible: `curl http://localhost:9000/v1/health`
+- Ensure RIVA_URI is correctly configured to point to NIM gRPC endpoint (localhost:50051)
+- Verify NGC_API_KEY is properly set and exported
 
 **Note generation times out**:
 - Check NVIDIA API key validity
@@ -266,28 +416,8 @@ Sections: chief_complaint, history, examination, assessment, plan
 - Verify file size is under limit
 - Ensure sufficient disk space
 
-## Debug Commands
-
-```bash
-# Check service status
-make health
-
-# View real-time logs
-make logs
-
-# Access API container for debugging
-make shell-api
-
-# Access UI container for debugging  
-make shell-ui
-
-# Clean and restart everything
-make clean && make dev
-```
-
-
 # Conclusion
 
-Ambient Scribe provides a complete solution for converting medical conversations into structured clinical documentation. The platform combines the power of NVIDIA's speech recognition technology with advanced AI reasoning to create accurate, professional medical notes.
+Ambient Provider provides a complete solution for converting medical conversations into structured clinical documentation. The platform combines the power of NVIDIA's speech recognition technology with advanced AI reasoning to create accurate, professional medical notes.
 
 The modular architecture allows for easy customization and extension, while the Docker-based deployment ensures consistent behavior across different environments. Whether you're processing a single consultation or building a larger healthcare documentation workflow, Ambient Scribe provides the tools and flexibility you need.

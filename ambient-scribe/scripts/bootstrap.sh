@@ -116,6 +116,13 @@ create_directories() {
     log_success "Directories created"
 }
 
+
+    # Ensure uploads directory is world-writable for Docker and local workflows
+    if [ -d "apps/api/uploads" ]; then
+        chmod 777 apps/api/uploads
+        log_info "Set permissions 777 on apps/api/uploads"
+    fi
+
 # Install Node.js dependencies (if developing locally)
 install_ui_deps() {
     if command -v npm &> /dev/null && [ -d "apps/ui" ]; then
