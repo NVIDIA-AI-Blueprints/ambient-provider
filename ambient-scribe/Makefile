@@ -18,24 +18,42 @@ help: ## Show this help message
 dev: validate-env ## Start development environment
 	docker compose -f $(DEV_COMPOSE) up --build
 
+dev-nim: validate-env ## Start development environment with local NIM
+	docker compose -f $(DEV_COMPOSE) --profile riva-nim up --build
+
 validate-env: ## Validate environment configuration
 	@./scripts/validate-env.sh
 
 dev-logs: ## Follow development logs
 	docker compose -f $(DEV_COMPOSE) logs -f
 
+dev-logs-nim: ## Follow development logs (with NIM profile)
+	docker compose -f $(DEV_COMPOSE) --profile riva-nim logs -f
+
 dev-down: ## Stop development environment
 	docker compose -f $(DEV_COMPOSE) down
+
+dev-down-nim: ## Stop development environment (with NIM profile)
+	docker compose -f $(DEV_COMPOSE) --profile riva-nim down
 
 ##@ Production
 up: ## Start production environment
 	docker compose -f $(PROD_COMPOSE) up -d
 
+up-nim: ## Start production environment with local NIM
+	docker compose -f $(PROD_COMPOSE) --profile riva-nim up -d
+
 down: ## Stop production environment
 	docker compose -f $(PROD_COMPOSE) down
 
+down-nim: ## Stop production environment (with NIM profile)
+	docker compose -f $(PROD_COMPOSE) --profile riva-nim down
+
 restart: ## Restart production environment
 	docker compose -f $(PROD_COMPOSE) restart
+
+restart-nim: ## Restart production environment (with NIM profile)
+	docker compose -f $(PROD_COMPOSE) --profile riva-nim restart
 
 ##@ Building & Deployment
 build: ## Build Docker images
