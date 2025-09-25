@@ -66,7 +66,7 @@ push: build ## Build and push Docker images
 
 ##@ Monitoring & Logs
 logs: ## View production logs
-	docker compose -f $(PROD_COMPOSE) logs -f --tail=100
+	docker compose -f $(PROD_COMPOSE) logs -f
 
 logs-api: ## View API logs only
 	docker compose -f $(PROD_COMPOSE) logs -f api
