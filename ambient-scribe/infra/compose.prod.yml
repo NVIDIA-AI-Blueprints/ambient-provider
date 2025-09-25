@@ -8,9 +8,9 @@ services:
       - ../apps/api/.env
     environment:
       - DEBUG=false
-      - NVIDIA_API_KEY=${NVIDIA_API_KEY}
+      # - NVIDIA_API_KEY=${NVIDIA_API_KEY}
       # RIVA_URI: Use parakeet-nim:50051 when using --profile riva-nim, otherwise external URI
-      - RIVA_URI=${RIVA_URI:-10.176.221.180:50051}
+      # - RIVA_URI=${RIVA_URI:-parakeet-nim:50051}
       - STORAGE_BACKEND=${STORAGE_BACKEND:-local}
       - UPLOAD_DIR=/app/uploads
       - TEMPLATES_DIR=/app/templates
@@ -20,6 +20,7 @@ services:
     volumes:
       - api_uploads:/app/uploads
       - api_logs:/app/logs
+      - ../apps/api/.env:/app/.env:ro
     networks:
       - ambient-network
     deploy:
