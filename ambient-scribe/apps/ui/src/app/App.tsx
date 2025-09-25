@@ -9,7 +9,7 @@ import { Toaster } from '@/components/Toaster'
 import { AudioPlayer, AudioPlayerRef } from '@/components/AudioPlayer'
 import AmbientScribeAPI from '@/lib/api'
 import { Transcript, TraceEvent, TemplateInfo, NoteResponse } from '@/lib/schema'
-import { Health, Document, Microphone, Soundwaves, Speaker, FolderOpen } from '@nv-brand-assets/react-icons-inline'
+import { Health, Microphone, FolderOpen } from '@nv-brand-assets/react-icons-inline'
 import { AppBar, Button, Text, ThemeProvider } from '@kui/react'
 import { Volume2, FileText } from 'lucide-react'
 
@@ -207,6 +207,7 @@ function App() {
     // Don't clear the note completely - let the template remain visible during transcription
     setTraces([])
     setNoteState('template') // Ensure we're in template state during transcription
+    setLockedTemplates(new Set()) // Clear any previous locks since we're starting fresh
 
     try {
       
@@ -349,6 +350,7 @@ function App() {
           console.error('Streaming transcription connection error:', error)
           eventSource.close()
           setIsTranscribing(false)
+          setNoteState('template') // Reset to template state on error
         }
         
         // Clean up event source on component unmount or when starting new transcription
@@ -368,6 +370,7 @@ function App() {
         console.error('Error details:', error.response.data)
       }
       setIsTranscribing(false)
+      setNoteState('template') // Reset to template state on error
       // Error will be shown by toast
     }
   }
@@ -515,7 +518,7 @@ function App() {
       eventSource.onerror = () => {
         eventSource.close()
         setIsGenerating(false)
-        setNoteState('empty')
+        setNoteState('template') // Reset to template state on error
         
         // Fallback to regular API call
         handleGenerateNoteFallback()
@@ -524,7 +527,7 @@ function App() {
     } catch (error) {
       console.error('Failed to start streaming:', error)
       setIsGenerating(false)
-      setNoteState('empty')
+      setNoteState('template') // Reset to template state on error
       
       // Fallback to regular API call
       handleGenerateNoteFallback()
@@ -565,7 +568,7 @@ function App() {
     } catch (error) {
       console.error('Note generation failed:', error)
       setNote(`# Generation Failed\n\n*There was an error generating your medical note:*\n\n**${error}**\n\n*Please try again. If the problem persists, check your audio quality and transcript.*`)
-      setNoteState('empty')
+      setNoteState('template') // Reset to template state on error
     }
   }
 
@@ -589,11 +592,19 @@ function App() {
               templates={templates}
               selectedTemplate={selectedTemplate}
               onTemplateChange={(templateName) => {
-                // Don't allow changing template if it's locked for current transcript
-                if (isTemplateLockedForCurrentTranscript(templateName) || isTemplateLockedForCurrentTranscript(selectedTemplate)) {
+                // Completely prevent template changes during transcription or generation
+                if (isTranscribing || isGenerating) {
+                  console.log('Template change blocked: transcription or generation in progress')
                   return
                 }
                 
+                // Don't allow changing template if it's locked for current transcript
+                if (isTemplateLockedForCurrentTranscript(templateName) || isTemplateLockedForCurrentTranscript(selectedTemplate)) {
+                  console.log('Template change blocked: template is locked for current transcript')
+                  return
+                }
+                
+                console.log('Template changed from', selectedTemplate, 'to', templateName)
                 setSelectedTemplate(templateName)
                 // If we're not generating, reset to template state to show new template
                 if (!isGenerating) {
@@ -602,7 +613,8 @@ function App() {
                 }
               }}
               compact={true}
-              disabled={isGenerating || Boolean(transcript && lockedTemplates.size > 0)}
+              disabled={isTranscribing || isGenerating || Boolean(transcript && lockedTemplates.size > 0)}
+              isTranscribing={isTranscribing}
             />
           </div>
         }
@@ -638,7 +650,7 @@ function App() {
                 onFileUpload={handleAudioUpload}
                 isUploading={isTranscribing}
                 compact={true}
-                disabled={currentNoteId !== null || isGenerating}
+                disabled={currentNoteId !== null || isGenerating || isTranscribing}
               />
             </div>
             

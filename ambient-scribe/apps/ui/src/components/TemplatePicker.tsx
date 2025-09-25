@@ -16,6 +16,7 @@ interface TemplatePickerProps {
   onTemplateChange: (templateName: string) => void
   compact?: boolean
   disabled?: boolean
+  isTranscribing?: boolean
 }
 
 export function TemplatePicker({ 
@@ -23,7 +24,8 @@ export function TemplatePicker({
   selectedTemplate, 
   onTemplateChange,
   compact = false,
-  disabled = false
+  disabled = false,
+  isTranscribing = false
 }: TemplatePickerProps) {
   const selectedTemplateInfo = templates.find(t => t.name === selectedTemplate)
 
@@ -52,6 +54,13 @@ export function TemplatePicker({
             ))}
           </select>
           <ChevronDown className="absolute right-3 top-2.5 h-4 w-4 text-secondary pointer-events-none" />
+          
+          {/* Status indicator when disabled */}
+          {disabled && isTranscribing && (
+            <div className="absolute -bottom-5 left-0 text-xs text-accent-yellow">
+              Locked during transcription
+            </div>
+          )}
         </div>
       </div>
     )

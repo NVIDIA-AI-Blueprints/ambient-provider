@@ -12,6 +12,7 @@ services:
     environment:
       - DEBUG=true
       - NVIDIA_API_KEY=${NVIDIA_API_KEY}
+      # RIVA_URI: Use parakeet-nim:50051 when using --profile riva-nim, otherwise external URI
       - RIVA_URI=${RIVA_URI:-host.docker.internal:50051}
       - STORAGE_BACKEND=local
       - UPLOAD_DIR=/app/uploads
@@ -53,6 +54,39 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+  # NVIDIA Parakeet NIM for local Riva ASR
+  # Use profile 'riva-nim' to deploy: docker-compose --profile riva-nim up
+  parakeet-nim:
+    image: nvcr.io/nim/nvidia/parakeet-1-1b-ctc-en-us:latest
+    container_name: parakeet-1-1b-ctc-en-us
+    profiles:
+      - riva-nim
+    runtime: nvidia
+    environment:
+      - NGC_API_KEY=${NGC_API_KEY}
+      - NIM_HTTP_API_PORT=9000
+      - NIM_GRPC_API_PORT=50051
+      - NIM_TAGS_SELECTOR=name=parakeet-1-1b-ctc-en-us,mode=all
+    ports:
+      - "9000:9000"
+      - "50051:50051"
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ['0']
+              capabilities: [gpu]
+    networks:
+      - ambient-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
 
 networks:
   ambient-network:

@@ -652,7 +652,7 @@ export function NoteEditor({
                       className="w-full pl-10 pr-4 py-2 border border-base rounded-lg focus:ring-2 focus:ring-brand focus:border-brand text-sm bg-surface-raised text-primary"
                     />
                   </div>
-                  <div className="text-xs text-secondary">
+                  <div className="text-xs text-primary">
                     {timestampFilter ? 
                       `${normalizedTranscript.segments.filter(seg => 
                         seg.text.toLowerCase().includes(timestampFilter.toLowerCase())
@@ -673,12 +673,15 @@ export function NoteEditor({
                     )
                     .map((segment, index) => {
                       const getSpeakerLabel = (speakerTag?: number) => {
-                        if (!speakerTag) return 'Speaker 0'
-                        if (normalizedTranscript?.speaker_roles?.[speakerTag]) {
+                        if (speakerTag !== undefined && normalizedTranscript?.speaker_roles?.[speakerTag]) {
                           const role = normalizedTranscript.speaker_roles[speakerTag]
                           return role === 'patient' ? 'Patient' : role === 'provider' ? 'Provider' : `Speaker ${speakerTag}`
                         }
-                        return speakerTag === 1 ? 'Patient' : speakerTag === 2 ? 'Provider' : `Speaker ${speakerTag}`
+                        // Fallback to match TranscriptViewer mapping
+                        if (speakerTag === 0) return 'Provider'
+                        if (speakerTag === 1) return 'Patient'
+                        if (speakerTag !== undefined) return `Speaker ${speakerTag}`
+                        return 'Speaker'
                       }
                       const speakerLabel = getSpeakerLabel(segment.speaker_tag)
                       const SpeakerIcon = speakerLabel === 'Patient' ? User : speakerLabel === 'Provider' ? Users : User
@@ -699,15 +702,15 @@ export function NoteEditor({
                             
                             {/* Speaker info */}
                             <div className="flex-shrink-0 flex items-center space-x-1">
-                              <SpeakerIcon className="h-4 w-4 text-secondary group-hover:text-brand" />
-                              <span className="text-xs font-medium text-secondary group-hover:text-primary">
+                              <SpeakerIcon className="h-4 w-4 text-primary group-hover:text-brand" />
+                              <span className="text-xs font-medium text-primary group-hover:text-brand">
                                 {speakerLabel}
                               </span>
                             </div>
                             
                             {/* Text content */}
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm text-gray-800 group-hover:text-gray-900 line-clamp-2">
+                              <p className="text-sm text-primary group-hover:text-primary line-clamp-2">
                                 {segment.text}
                               </p>
                             </div>
@@ -727,18 +730,18 @@ export function NoteEditor({
                 {timestampFilter && normalizedTranscript.segments.filter(seg => 
                   seg.text.toLowerCase().includes(timestampFilter.toLowerCase())
                 ).length === 0 && (
-                  <div className="p-6 text-center text-secondary">
+                  <div className="p-6 text-center text-primary">
                     <Search className="h-8 w-8 mx-auto mb-2 text-subtle" />
                     <p className="text-sm">No segments match your search</p>
-                    <p className="text-xs text-gray-400">Try different keywords</p>
+                    <p className="text-xs text-secondary">Try different keywords</p>
                   </div>
                 )}
               </div>
 
               {/* Footer with helpful info */}
               <div className="p-3 bg-surface-sunken border-t border-base">
-                <div className="text-xs text-secondary flex items-center justify-between">
-                  <span>💡 Click any segment to insert timestamp with context</span>
+                <div className="text-xs text-primary flex items-center justify-between">
+                  <span>Click any segment to insert timestamp with context</span>
                   <span>Total duration: {formatTimestamp(normalizedTranscript.segments[normalizedTranscript.segments.length - 1]?.end || 0)}</span>
                 </div>
               </div>

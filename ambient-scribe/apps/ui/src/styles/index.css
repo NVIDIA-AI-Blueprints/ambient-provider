@@ -77,7 +77,7 @@
 }
 
 .transcript-timestamp {
-  @apply text-xs text-secondary cursor-pointer hover:text-brand;
+  @apply text-xs text-primary cursor-pointer hover:text-brand;
 }
 
 /* Trace panel animations */

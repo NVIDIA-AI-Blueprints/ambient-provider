@@ -18,118 +18,131 @@ def create_default_templates():
     templates_dir.mkdir(exist_ok=True)
     
     templates = {
-        "soap_default.j2": '''# SOAP Note
+        "soap_default.j2": '''{# Template: SOAP Note - Default
+# Description: Standard SOAP format for medical documentation
+# Sections: subjective, objective, assessment, plan
+# Custom: false
+#}
 
-**Date:** {{ date or "Not specified" }}
-**Patient:** {{ patient_name or "Not specified" }}
-**Provider:** {{ provider_name or "Not specified" }}
+# SOAP Note
 
 ## Subjective
-{{ subjective or "No subjective information documented." }}
+{{ subjective or "No subjective information documented in the transcript." }}
 
 ## Objective
-{{ objective or "No objective findings documented." }}
+{{ objective or "No objective findings documented in the transcript." }}
 
 ## Assessment
-{{ assessment or "No assessment provided." }}
+{{ assessment or "No assessment provided in the transcript." }}
+
+## Plan
+{{ plan or "No treatment plan discussed in the transcript." }}
+
+{% if custom_sections %}
+{% for section in custom_sections %}
+## {{ section|title }}
+{{ get(section.lower()) or "No information provided for this section." }}
+
+{% endfor %}
+{% endif %}''',
+
+        "soap_detailed.j2": '''{# Template: SOAP Note - Detailed
+# Description: Comprehensive SOAP format with additional sections
+# Sections: chief_complaint, history_of_present_illness, review_of_systems, past_medical_history, medications, allergies, social_history, assessment, plan, follow_up
+# Custom: false
+#}
+
+# Detailed SOAP Note
+
+## Chief Complaint
+{{ chief_complaint or "Chief complaint not clearly stated in transcript." }}
+
+## History of Present Illness
+{{ history_of_present_illness or subjective or "No history of present illness documented." }}
+
+## Review of Systems
+{{ review_of_systems or "No review of systems performed." }}
+
+## Past Medical History
+{{ past_medical_history or "No past medical history discussed." }}
+
+## Medications
+{{ medications or "No medications discussed." }}
+
+## Allergies
+{{ allergies or "No allergies mentioned." }}
+
+## Social History
+{{ social_history or "No social history obtained." }}
+
+## Assessment
+{{ assessment or "No clinical assessment provided." }}
 
 ## Plan
 {{ plan or "No treatment plan discussed." }}
 
----
-*Generated on {{ timestamp or "unknown date" }}*''',
-
-        "soap_detailed.j2": '''# Detailed SOAP Note
-
-**Date:** {{ date or "Not specified" }}
-**Patient:** {{ patient_name or "Not specified" }}
-**Provider:** {{ provider_name or "Not specified" }}
-
-## Chief Complaint
-{{ chief_complaint or "Not clearly stated" }}
-
-## History of Present Illness
-{{ subjective or "No HPI documented" }}
-
-## Review of Systems
-{{ review_of_systems or "Not performed" }}
-
-## Past Medical History
-{{ past_medical_history or "Not discussed" }}
-
-## Medications
-{{ medications or "Not reviewed" }}
-
-## Allergies
-{{ allergies or "NKDA" }}
-
-## Social History
-{{ social_history or "Not obtained" }}
-
-## Physical Examination
-{{ objective or "No examination documented" }}
-
-## Assessment and Plan
-### Assessment
-{{ assessment or "No assessment provided" }}
-
-### Plan
-{{ plan or "No plan discussed" }}
-
 ## Follow-up
-{{ followup or "Not specified" }}
+{{ follow_up or "No follow-up plans specified." }}
 
----
-*Detailed note generated on {{ timestamp or "unknown date" }}*''',
+{% if additional_notes %}
+## Additional Notes
+{{ additional_notes }}
+{% endif %}''',
 
-        "progress_note.j2": '''# Progress Note
+        "progress_note.j2": '''{# Template: Progress Note
+# Description: Follow-up progress note format
+# Sections: interval_history, current_symptoms, examination_findings, assessment, plan, medication_changes, follow_up, patient_education
+# Custom: false
+#}
 
-**Date:** {{ date or "Not specified" }}
-**Patient:** {{ patient_name or "Not specified" }}
-**Provider:** {{ provider_name or "Not specified" }}
+# Progress Note
 
 ## Interval History
-{{ subjective or "No interval history documented" }}
+{{ interval_history or subjective or "No interval history since last visit documented." }}
 
 ## Current Symptoms
-{{ current_symptoms or "Not discussed" }}
+{{ current_symptoms or "No current symptoms discussed." }}
 
-## Examination
-{{ objective or "No examination performed" }}
+## Examination Findings
+{{ examination_findings or "No examination findings documented." }}
 
 ## Assessment
-{{ assessment or "No assessment provided" }}
+{{ assessment or "No assessment provided for this visit." }}
 
 ## Plan
-{{ plan or "No plan discussed" }}
+{{ plan or "No plan discussed for ongoing care." }}
 
-## Follow-up
-{{ followup or "Not specified" }}
+## Medication Changes
+{{ medication_changes or "No medication changes discussed." }}
 
----
-*Progress note generated on {{ timestamp or "unknown date" }}*''',
+## Follow-up Instructions
+{{ follow_up or "No specific follow-up instructions provided." }}
 
-        "custom_example.j2": '''# Custom Medical Note
+## Patient Education
+{{ patient_education or "No patient education documented." }}''',
 
-**Visit Date:** {{ date or "Not specified" }}
-**Patient:** {{ patient_name or "Not specified" }}
-**Provider:** {{ provider_name or "Not specified" }}
-**Visit Type:** {{ visit_type or "Standard Visit" }}
+        "custom_example.j2": '''{# Template: Custom Medical Note
+# Description: Custom template with alternative section naming
+# Sections: chief_complaint, history, examination, clinical_impression, treatment_plan
+# Custom: true
+#}
+
+# Custom Medical Note
 
 ## Chief Complaint
 {{ chief_complaint or "Not documented" }}
 
 ## History
-{{ subjective or "No history obtained" }}
+{{ history or "No history obtained" }}
 
 ## Examination
-{{ objective or "No examination performed" }}
+{{ examination or "No examination performed" }}
 
 ## Clinical Impression
-{{ assessment or "No impression documented" }}
+{{ clinical_impression or "No impression documented" }}
 
 ## Treatment Plan
-{{ plan or "No plan discussed" }}
+{{ treatment_plan or "No plan discussed" }}
 
 {% if custom_sections %}
 {% for section in custom_sections %}
@@ -137,10 +150,7 @@ def create_default_templates():
 {{ get(section.lower()) or "No information provided" }}
 
 {% endfor %}
-{% endif %}
-
----
-*Custom note template - modify as needed*'''
+{% endif %}'''
     }
     
     created_count = 0
