@@ -175,18 +175,6 @@ seed_templates() {
     fi
 }
 
-# Pull base Docker images
-pull_base_images() {
-    log_info "Pulling base Docker images..."
-    
-    docker pull python:3.11-slim
-    docker pull node:20-alpine
-    docker pull nginx:1.27-alpine
-    docker pull redis:7-alpine
-    
-    log_success "Base images pulled"
-}
-
 # Build development images
 build_dev_images() {
     log_info "Building development Docker images..."
@@ -235,7 +223,6 @@ main() {
     setup_environment
     create_directories
     set_directory_permissions
-    pull_base_images
     build_dev_images
     
     # Optional local development setup
