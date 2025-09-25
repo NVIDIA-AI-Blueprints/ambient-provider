@@ -252,12 +252,52 @@ The NIM will be accessible at:
 - **HTTP API**: http://localhost:9000
 - **gRPC API**: localhost:50051
 
+> **Note:** After starting the NIM container, check the container logs to ensure you see a message indicating that Riva is running and listening on port 9000. If you do not see this message, the Riva NIM may still be starting up. You can view the logs with:
+>
+> ```bash
+> docker logs -f $CONTAINER_ID
+> ```
+>
+> Wait until you see confirmation that the service is running on port 9000 before proceeding.
+
+
 
 
 #### 5. **Access the applications**:
    - **UI**: http://localhost:5173
    - **API Documentation**: http://localhost:8000/api/docs
    - **Health Check**: http://localhost:8000/api/health
+
+#### 6. **Enable port access**:
+   - **Brev**: If your cloud service provider enables exposing a port through the UI lik ein brev, you may specify to expose TCP/UDP traffic to port 5173 for this quick start guide. 
+   - **ngrok**: If you cannot expose ports directly, you can use [ngrok](https://ngrok.com/) to create a secure tunnel to your local development environment.
+
+      1. **Install ngrok** (if not already installed):
+
+         ```bash
+         sudo snap install ngrok
+         ```
+
+      2. **Create an ngrok account**:
+
+         - Go to [ngrok.com](https://ngrok.com/) and sign up for a free account.
+         - After signing up, you will receive an **authtoken**.
+
+      3. **Add your ngrok authtoken**:
+
+         Replace `<YOUR_NGROK_AUTHTOKEN>` with your actual token from the ngrok dashboard.
+
+         ```bash
+         ngrok config add-authtoken <YOUR_NGROK_AUTHTOKEN>
+         ```
+
+      4. **Expose your local port (e.g., 5173 for the UI) using ngrok**:
+
+         ```bash
+         ngrok http 5173
+         ```
+
+         This will provide a public URL (e.g., `https://xxxx-xx-xx-xx.ngrok-free.app`) that you can use to access your application remotely.
 
 
 # Using the Platform
@@ -297,7 +337,50 @@ The NIM will be accessible at:
    - Export in various formats
 
 ## How to Convert Between Streaming and Offline Transcription
-#TODO
+To switch between streaming and offline transcription modes, you need to update both the frontend and backend environment configuration files:
+
+1. **Frontend**:  
+   - Go into your frontend environment file (e.g., `.env`).
+   - Find the setting that enables streaming (e.g., `VITE_ENABLE_STREAMING=true`) and change it to `false`:
+     ```
+     VITE_ENABLE_STREAMING=false
+     ```
+
+2. **Backend**:  
+   - Open your backend environment file (e.g., `.env`).
+   - Change `ENABLE_STREAMING=true` to `ENABLE_STREAMING=false`.
+   - Update the Riva model name to use the offline model by replacing the word `streaming` with `offline` in the `RIVA_MODEL` variable. For example:
+     ```
+     ENABLE_STREAMING=false
+     RIVA_MODEL=parakeet-1.1b-en-US-asr-offline-silero-vad-sortformer
+     ```
+   - Make sure to restart both the frontend and backend services after making these changes. If you have a dev delopyment the system will restart automatically.
+
+This will configure the system to use offline transcription instead of streaming.
+
+## Use hosted NIM
+To use the hosted NIM (NVIDIA Inference Microservice) instead of a self-hosted Riva deployment, you need to update your backend environment configuration:
+
+1. **Set `SELF_HOSTED` to `false`**  
+   In your backend `.env` file, change:
+   ```
+   SELF_HOSTED=false
+   ```
+
+2. **Update the Riva Function ID**  
+   Replace the `RIVA_FUNCTION_ID` value with the function ID provided by NVIDIA for your hosted NIM instance:
+   ```
+   RIVA_FUNCTION_ID=your_hosted_nim_function_id_here
+   ```
+
+3. **Set the Riva URI to the NVIDIA GRP URL**  
+   Update the `RIVA_URI` to point to the NVIDIA hosted endpoint, for example:
+   ```
+   RIVA_URI=grp.nvidia.com:443
+   ```
+
+Make sure to restart your backend service after making these changes for them to take effect.
+
 
 ## Advanced Features
 
@@ -392,6 +475,10 @@ make dev-ui
    make up-nim
    export RIVA_URI=parakeet-nim:50051
    ```
+
+> **Note:** If you are accessing the API or UI remotely (e.g., via ngrok or a cloud provider), ensure that the relevant ports (such as 8000 for the API and 5173 for the UI) are properly exposed and allowed through your firewall, CSP, or tunneling service.
+
+> **Note:** When deploying Riva NIM, always check the container logs to confirm that the service has started up successfully and is running without errors. This helps diagnose issues early if the API server cannot connect to the ASR backend.
 
 ## Comprehensive Make Commands
 
