@@ -673,7 +673,7 @@ export function NoteEditor({
                     )
                     .map((segment, index) => {
                       const getSpeakerLabel = (speakerTag?: number) => {
-                        if (normalizedTranscript?.speaker_roles?.[speakerTag]) {
+                        if (speakerTag !== undefined && normalizedTranscript?.speaker_roles?.[speakerTag]) {
                           const role = normalizedTranscript.speaker_roles[speakerTag]
                           return role === 'patient' ? 'Patient' : role === 'provider' ? 'Provider' : `Speaker ${speakerTag}`
                         }
