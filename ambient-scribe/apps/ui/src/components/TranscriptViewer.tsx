@@ -207,7 +207,7 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
     switch (speakerTag) {
       case 0:
         return {
-          text: 'text-accent-blue',
+          text: 'text-primary',
           icon: 'text-accent-blue',
           badgeBg: 'bg-accent-blue-subtle',
           border: 'border-accent-blue',
@@ -215,7 +215,7 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
         }
       case 1:
         return {
-          text: 'text-accent-green',
+          text: 'text-primary',
           icon: 'text-accent-green',
           badgeBg: 'bg-accent-green-subtle',
           border: 'border-accent-green',
@@ -223,7 +223,7 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
         }
       case 2:
         return {
-          text: 'text-accent-purple',
+          text: 'text-primary',
           icon: 'text-accent-purple',
           badgeBg: 'bg-accent-purple-subtle',
           border: 'border-accent-purple',
@@ -233,8 +233,8 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
       case null:
         // Neutral color for partial transcripts without speaker identification
         return {
-          text: 'text-secondary',
-          icon: 'text-secondary',
+          text: 'text-primary',
+          icon: 'text-primary',
           badgeBg: 'bg-surface-raised',
           border: 'border-base',
           ring: 'ring-base',
@@ -363,7 +363,7 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
                     </div>
                     
                     <button
-                      className="transcript-timestamp flex items-center space-x-1 text-xs text-secondary hover:text-primary transition-colors"
+                      className="transcript-timestamp flex items-center space-x-1 text-xs text-primary hover:text-brand transition-colors"
                       onClick={(e) => {
                         e.stopPropagation()
                         onSeekToTime?.(segment.start)
@@ -383,7 +383,7 @@ export function TranscriptViewer({ transcript, isLoading, currentPartial, onSeek
                   {/* Expanded Details */}
                   {isSelected && (
                     <div className="mt-3 pt-3 border-t border-base">
-                      <div className="grid grid-cols-2 gap-4 text-xs text-secondary">
+                      <div className="grid grid-cols-2 gap-4 text-xs text-primary">
                         <div>
                           <span className="font-medium">Start:</span> {segment.start.toFixed(1)}s
                         </div>

@@ -93,13 +93,6 @@ async def preview_template(
     
     try:
         # Use sample data or default values
-        if not sample_data:
-            sample_data = {
-                "subjective": "Patient presents with chief complaint of...",
-                "objective": "Vital signs: BP 120/80, HR 72, RR 16, T 98.6°F",
-                "assessment": "Working diagnosis and clinical impression",
-                "plan": "Treatment plan and follow-up recommendations"
-            }
         
         rendered = render_template_preview(template_name, sample_data, templates_dir)
         

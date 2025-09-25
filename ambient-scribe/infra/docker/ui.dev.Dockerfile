@@ -12,9 +12,6 @@ RUN npm ci
 # Copy source code
 COPY apps/ui ./
 
-# For development, we'll run as root to avoid permission issues with volume mounts
-# In production, we use a non-root user for security
-
 # Expose Vite dev server port
 EXPOSE 5173
 

@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     llm_model: str = "nvidia/llama-3.3-nemotron-super-49b-v1"
     
     # Riva ASR Configuration
-    riva_uri: str = "10.176.221.180:50051"
+    riva_uri: str = "parakeet-nim:50051"
     riva_model: str = "parakeet-1.1b-en-US-asr-offline-silero-vad-sortformer"
     riva_language: str = "en-US"
     enable_speaker_diarization: bool = True
@@ -57,10 +57,9 @@ class Settings(BaseSettings):
 
 def _load_settings() -> Settings:
     """Internal function to load settings."""
-    # Reload dotenv in development to pick up .env file changes
-    # This allows hot-reloading of environment variables in development
-    if os.getenv("DEBUG", "false").lower() == "true":
-        load_dotenv(override=True)  # Reload and override existing env vars
+    # Always load .env file, but only override in development for hot-reloading
+    debug_mode = os.getenv("DEBUG", "false").lower() == "true"
+    load_dotenv(override=debug_mode)  # Always load, but only override in debug mode
     
     settings = Settings()
     

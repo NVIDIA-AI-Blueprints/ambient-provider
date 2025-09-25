@@ -117,11 +117,18 @@ create_directories() {
 }
 
 
+# Set directory permissions
+set_directory_permissions() {
+    log_info "Setting directory permissions..."
+    
     # Ensure uploads directory is world-writable for Docker and local workflows
     if [ -d "apps/api/uploads" ]; then
         chmod 777 apps/api/uploads
         log_info "Set permissions 777 on apps/api/uploads"
     fi
+    
+    log_success "Directory permissions set"
+}
 
 # Install Node.js dependencies (if developing locally)
 install_ui_deps() {
@@ -175,7 +182,6 @@ pull_base_images() {
     docker pull python:3.11-slim
     docker pull node:20-alpine
     docker pull nginx:1.27-alpine
-    docker pull redis:7-alpine
     
     log_success "Base images pulled"
 }
@@ -227,7 +233,7 @@ main() {
     check_requirements
     setup_environment
     create_directories
-    pull_base_images
+    set_directory_permissions
     build_dev_images
     
     # Optional local development setup

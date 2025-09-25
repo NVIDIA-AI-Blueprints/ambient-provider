@@ -19,6 +19,7 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
+    allowedHosts: ['.ngrok-free.app']
   },
   build: {
     outDir: 'dist',
