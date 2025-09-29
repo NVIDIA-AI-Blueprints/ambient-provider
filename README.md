@@ -89,14 +89,34 @@ echo "export NGC_API_KEY=<value>" >> ~/.zshrc
 
 
 ## Key Requirements
-1. **Hardware Requirements**:
-   - NVIDIA GPU with 16GB+ VRAM (for NVIDIA Riva ie: NVIDIA RTX, T4, L4)
 
-2. **Software Requirements**:
+### GPU Requirements
+
+The Ambient Provider platform requires different GPU configurations depending on your deployment strategy:
+
+#### Hosted LLM + Self-Hosted Riva (Recommended)
+| Component | GPU Model | Precision | Configuration | GPU Count | VRAM Required (GB) |
+|-----------|-----------|-----------|---------------|-----------|-------------------|
+| **LLM (Llama-3.3-Nemotron-Super-49B)** | Hosted via NVIDIA API | - | Cloud Service | - | - |
+| **Riva ASR** | L40 | - | ASR + Diarization | 1 | 16+ |
+
+#### Self-Hosted LLM + Riva Deployment
+| Component | GPU Model | Precision | Configuration | GPU Count | VRAM Required (GB) |
+|-----------|-----------|-----------|---------------|-----------|-------------------|
+| **LLM (Llama-3.3-Nemotron-Super-49B)** | H100 | FP8 | Throughput | 1 | 48.54 |
+| **LLM (Llama-3.3-Nemotron-Super-49B)** | H100 | FP8 | Latency | 2 | 48.83 |
+| **LLM (Llama-3.3-Nemotron-Super-49B)** | A100 | BF16 | Throughput | 2 | 95.14 |
+| **LLM (Llama-3.3-Nemotron-Super-49B)** | A100 | BF16 | Latency | 4 | 99.3 |
+| **Riva ASR** | L40 | - | ASR + Diarization | 1 | 16+ |
+
+
+> **Note**: The LLM requirements are based on [NVIDIA's official deployment specifications](https://build.nvidia.com/nvidia/llama-3_3-nemotron-super-49b-v1/deploy?nim=self-hosted). For most users, we recommend using the hosted LLM via NVIDIA API Catalog combined with self-hosted Riva for optimal cost-effectiveness.
+
+1. **Software Requirements**:
    - Docker & Docker Compose v2.0+
    - Git (for cloning repository)
 
-3. **API Keys**:
+2. **API Keys**:
    - NVIDIA API Key (from above)
    - Network access to NVIDIA Riva deployment
 
@@ -386,7 +406,50 @@ Make sure to restart your backend service after making these changes for them to
 
 ### Customize Riva Deployment
 
-#TODO talk about word boosting
+### Word Boosting
+
+Word boosting allows you to bias the ASR engine to recognize particular words of interest at request time by assigning them higher scores when decoding the acoustic model's output. We recommend a boost score in the range of 20 to 100.
+
+#### How to Add Word Boosting to Your Code
+
+In your `transcribe_audio_file` function in `ambient-scribe/apps/api/ambient_scribe/services/asr.py`, add this code after creating the Riva config:
+
+```python
+# Configure recognition (existing code)
+config = riva.client.RecognitionConfig(
+    language_code=settings.riva_language,
+    max_alternatives=1,
+    enable_automatic_punctuation=True,
+    enable_word_time_offsets=True,
+    model=settings.riva_model
+)
+
+# Add word boosting for medical terms
+medical_terms = ["hypertension", "diabetes", "pneumonia", "metformin", "lisinopril"]
+boost_scores = [30.0, 25.0, 35.0, 30.0, 35.0]
+
+try:
+    config.boosted_lm_words[:] = medical_terms
+    config.boosted_lm_scores[:] = boost_scores
+    print(f"Word boosting enabled for {len(medical_terms)} terms")
+except:
+    print("Word boosting not supported by this model")
+```
+
+That's it! Now medical terms like "hypertension" will be recognized more accurately instead of being transcribed as "high tension" or similar mishearings.
+
+For more information on customizing NVIDIA Riva ASR—including advanced word boosting, custom vocabulary, and language model adaptation—see the official NVIDIA NIM Riva ASR Customization documentation:
+
+https://docs.nvidia.com/nim/riva/asr/latest/customization.html
+
+This guide covers topics such as:
+- Using word boosting and custom vocabulary
+- Providing context phrases
+- Adapting language models for domain-specific accuracy
+- Supported configuration options and API usage
+
+Refer to the documentation above for the latest best practices and detailed examples.
+
 
 ### Template Customization
 
