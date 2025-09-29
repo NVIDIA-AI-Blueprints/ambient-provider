@@ -386,7 +386,37 @@ Make sure to restart your backend service after making these changes for them to
 
 ### Customize Riva Deployment
 
-#TODO talk about word boosting
+### Word Boosting
+
+Word boosting allows you to bias the ASR engine to recognize particular words of interest at request time by assigning them higher scores when decoding the acoustic model's output. We recommend a boost score in the range of 20 to 100.
+
+#### How to Add Word Boosting to Your Code
+
+In your `transcribe_audio_file` function in `ambient-scribe/apps/api/ambient_scribe/services/asr.py`, add this code after creating the Riva config:
+
+```python
+# Configure recognition (existing code)
+config = riva.client.RecognitionConfig(
+    language_code=settings.riva_language,
+    max_alternatives=1,
+    enable_automatic_punctuation=True,
+    enable_word_time_offsets=True,
+    model=settings.riva_model
+)
+
+# Add word boosting for medical terms
+medical_terms = ["hypertension", "diabetes", "pneumonia", "metformin", "lisinopril"]
+boost_scores = [30.0, 25.0, 35.0, 30.0, 35.0]
+
+try:
+    config.boosted_lm_words[:] = medical_terms
+    config.boosted_lm_scores[:] = boost_scores
+    print(f"Word boosting enabled for {len(medical_terms)} terms")
+except:
+    print("Word boosting not supported by this model")
+```
+
+That's it! Now medical terms like "hypertension" will be recognized more accurately instead of being transcribed as "high tension" or similar mishearings.
 
 ### Template Customization
 
