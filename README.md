@@ -89,14 +89,34 @@ echo "export NGC_API_KEY=<value>" >> ~/.zshrc
 
 
 ## Key Requirements
-1. **Hardware Requirements**:
-   - NVIDIA GPU with 16GB+ VRAM (for NVIDIA Riva ie: NVIDIA RTX, T4, L4)
 
-2. **Software Requirements**:
+### GPU Requirements
+
+The Ambient Provider platform requires different GPU configurations depending on your deployment strategy:
+
+#### Hosted LLM + Self-Hosted Riva (Recommended)
+| Component | GPU Model | Precision | Configuration | GPU Count | VRAM Required (GB) |
+|-----------|-----------|-----------|---------------|-----------|-------------------|
+| **LLM (Llama-3.3-Nemotron-Super-49B)** | Hosted via NVIDIA API | - | Cloud Service | - | - |
+| **Riva ASR** | L40 | - | ASR + Diarization | 1 | 16+ |
+
+#### Self-Hosted LLM + Riva Deployment
+| Component | GPU Model | Precision | Configuration | GPU Count | VRAM Required (GB) |
+|-----------|-----------|-----------|---------------|-----------|-------------------|
+| **LLM (Llama-3.3-Nemotron-Super-49B)** | H100 | FP8 | Throughput | 1 | 48.54 |
+| **LLM (Llama-3.3-Nemotron-Super-49B)** | H100 | FP8 | Latency | 2 | 48.83 |
+| **LLM (Llama-3.3-Nemotron-Super-49B)** | A100 | BF16 | Throughput | 2 | 95.14 |
+| **LLM (Llama-3.3-Nemotron-Super-49B)** | A100 | BF16 | Latency | 4 | 99.3 |
+| **Riva ASR** | L40 | - | ASR + Diarization | 1 | 16+ |
+
+
+> **Note**: The LLM requirements are based on [NVIDIA's official deployment specifications](https://build.nvidia.com/nvidia/llama-3_3-nemotron-super-49b-v1/deploy?nim=self-hosted). For most users, we recommend using the hosted LLM via NVIDIA API Catalog combined with self-hosted Riva for optimal cost-effectiveness.
+
+1. **Software Requirements**:
    - Docker & Docker Compose v2.0+
    - Git (for cloning repository)
 
-3. **API Keys**:
+2. **API Keys**:
    - NVIDIA API Key (from above)
    - Network access to NVIDIA Riva deployment
 
