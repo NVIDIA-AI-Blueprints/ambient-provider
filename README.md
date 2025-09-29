@@ -418,6 +418,19 @@ except:
 
 That's it! Now medical terms like "hypertension" will be recognized more accurately instead of being transcribed as "high tension" or similar mishearings.
 
+For more information on customizing NVIDIA Riva ASR—including advanced word boosting, custom vocabulary, and language model adaptation—see the official NVIDIA NIM Riva ASR Customization documentation:
+
+https://docs.nvidia.com/nim/riva/asr/latest/customization.html
+
+This guide covers topics such as:
+- Using word boosting and custom vocabulary
+- Providing context phrases
+- Adapting language models for domain-specific accuracy
+- Supported configuration options and API usage
+
+Refer to the documentation above for the latest best practices and detailed examples.
+
+
 ### Template Customization
 
 Create custom templates by adding Jinja2 files to the `templates/` directory:
