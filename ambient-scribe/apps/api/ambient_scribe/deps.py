@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     guardrails_config_path: str = os.path.join(os.path.dirname(os.path.dirname(__file__)), "config")
     guardrails_log_level: str = "INFO"
     
+    # System Prompt Configuration
+    system_prompt: str = "You are a medical professional creating clinical notes. Be concise and accurate."
+    
     class Config:
         env_file = ".env"
         case_sensitive = False

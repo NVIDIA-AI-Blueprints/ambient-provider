@@ -287,11 +287,11 @@ async def generate_section_service(
     }
     
     base_prompt = section_prompts.get(section, f'Extract {section} information from this transcript:')
-    system_message = "You are a medical professional creating clinical notes. Be concise and accurate."
+    system_message = settings.system_prompt
     
     # Enhanced prompt that encourages reasoning
     enhanced_prompt = f"""
-    You are a medical professional creating clinical notes. Be concise and accurate. 
+    {system_message}
     
     For each section, you will be given a transcript of a patient's visit. You will need to extract the information for the section from the transcript.
     

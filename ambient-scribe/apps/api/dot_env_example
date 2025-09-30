@@ -31,3 +31,6 @@ TEMPLATES_DIR=./templates
 # Processing
 MAX_CONCURRENT_TRANSCRIPTIONS=3
 TRANSCRIPTION_TIMEOUT=300
+
+# System Prompt Configuration
+SYSTEM_PROMPT="You are a medical professional creating clinical notes. Be concise and accurate."
