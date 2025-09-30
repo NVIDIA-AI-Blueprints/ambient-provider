@@ -14,6 +14,7 @@ from dotenv import load_dotenv, find_dotenv
 
 load_dotenv(find_dotenv(),override=True)
 NVIDIA_API_KEY=os.environ['NVIDIA_API_KEY']
+SYSTEM_PROMPT=os.environ.get('SYSTEM_PROMPT', 'You are a medical professional creating clinical notes. Be concise and accurate.')
 
 print("Using API KEY:",NVIDIA_API_KEY)
 
@@ -162,7 +163,7 @@ def reasoning_output(transcript):
     resp = client.chat.completions.create(
         model="nvidia/llama-3.3-nemotron-super-49b-v1",
         messages=[
-            {"role": "system", "content": "detailed thinking %s" % thinking},
+            {"role": "system", "content": f"{SYSTEM_PROMPT} - detailed thinking {thinking}"},
             {"role": "user", "content": prompt},
         ],
         max_tokens=4096,
