@@ -137,7 +137,7 @@ install_ui_deps() {
     if command -v npm &> /dev/null && [ -d "apps/ui" ]; then
         log_info "Installing UI dependencies..."
         cd apps/ui
-        npm install
+        npm install npm install --force --progress=true --loglevel=info
         cd ../..
         log_success "UI dependencies installed"
     else
