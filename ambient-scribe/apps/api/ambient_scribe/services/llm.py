@@ -368,6 +368,8 @@ Transcript:
                 chunk_content = chunk  # NeMo Guardrails returns text directly
                 full_response += chunk_content
             else:
+                if not chunk.choices:
+                    continue
                 chunk_content = chunk.choices[0].delta.content if chunk.choices[0].delta.content else ""
                 full_response += chunk_content
                 
